@@ -65,6 +65,12 @@ export interface InternalSeat {
 export interface PokerTableCallbacks {
   onStateChange?: () => void;
   onSfx?: (kind: 'deal' | 'chip' | 'check' | 'fold' | 'win' | 'turn') => void;
+  onHandStart?: (info: {
+    handNumber: number;
+    eligiblePlayers: number;
+    smallBlind: number;
+    bigBlind: number;
+  }) => void;
 }
 
 export interface PokerTableOptions {
@@ -1112,6 +1118,12 @@ export class PokerTable {
     }
 
     this.handNumber += 1;
+    this.callbacks.onHandStart?.({
+      handNumber: this.handNumber,
+      eligiblePlayers: eligible.length,
+      smallBlind: this.settings.smallBlind,
+      bigBlind: this.settings.bigBlind,
+    });
     this.street = 'PREFLOP';
     this.potTotal = 0;
     this.pots = [];

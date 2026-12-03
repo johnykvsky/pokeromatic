@@ -11,13 +11,18 @@ import { RoomManager } from './rooms/RoomManager.js';
 import { registerSocketHandlers } from './rooms/socketHandlers.js';
 import { loadSavedBlindLevels, saveBlindLevels } from './rooms/blindLevelsStore.js';
 import { listBotChatPacks, listCrowdPacks } from './engine/crowdBot.js';
+import { UsageMonitor } from './usageMonitor.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 app.set('trust proxy', 1);
 app.use(express.json());
 const httpServer = http.createServer(app);
-const authGate = createAuthGate({ password: APP_PASSWORD });
+const usageMonitor = new UsageMonitor();
+const authGate = createAuthGate({
+  password: APP_PASSWORD,
+  onEvent: (event) => usageMonitor.recordAuthEvent(event),
+});
 
 const socketCors =
   CORS_ORIGINS.length > 0
@@ -56,9 +61,14 @@ app.get('/api/message-packs', authGate.requireApiAuth, (_req, res) => {
   });
 });
 
+app.get('/api/stats', authGate.requireApiAuth, (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json(usageMonitor.getSnapshot(roomManager.getRoomSummaries()));
+});
+
 io.use(authGate.socketAuthMiddleware);
-const roomManager = new RoomManager(io);
-registerSocketHandlers(io, roomManager);
+const roomManager = new RoomManager(io, usageMonitor);
+registerSocketHandlers(io, roomManager, usageMonitor);
 
 // Single-port static serving of built React client (for production)
 const clientDistPath = path.resolve(__dirname, '../../client/dist');

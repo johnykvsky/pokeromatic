@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import type { Request, Response, NextFunction, RequestHandler } from 'express';
 import type { Socket } from 'socket.io';
+import { getSocketIp, type AuthAuditEvent } from './usageMonitor.js';
 
 export const AUTH_COOKIE_NAME = 'pokeromatic_auth';
 export const AUTH_ERROR_CODE = 'AUTH_REQUIRED';
@@ -15,6 +16,7 @@ export interface AuthGateOptions {
   maxFailedAttempts?: number;
   windowMs?: number;
   now?: () => number;
+  onEvent?: (event: AuthAuditEvent) => void;
 }
 
 interface RateLimitEntry {
@@ -56,6 +58,7 @@ export function createAuthGate(options: AuthGateOptions) {
   const maxFailedAttempts = options.maxFailedAttempts ?? DEFAULT_MAX_FAILED_ATTEMPTS;
   const windowMs = options.windowMs ?? DEFAULT_WINDOW_MS;
   const now = options.now ?? (() => Date.now());
+  const onEvent = options.onEvent;
 
   // Derive signing key from APP_PASSWORD so cookies survive container restarts/sleep
   // and immediately invalidate if APP_PASSWORD is changed.
@@ -186,6 +189,11 @@ export function createAuthGate(options: AuthGateOptions) {
     const ip = getClientIp(req);
     const limit = checkRateLimit(ip);
     if (!limit.allowed) {
+      onEvent?.({
+        type: 'login_rate_limited',
+        ip,
+        retryAfterSeconds: limit.retryAfterSeconds,
+      });
       res.setHeader('Retry-After', String(limit.retryAfterSeconds));
       res.status(429).json({
         ok: false,
@@ -197,11 +205,13 @@ export function createAuthGate(options: AuthGateOptions) {
     const submitted = typeof req.body?.password === 'string' ? req.body.password.trim() : '';
     if (!submitted || !safeEqualString(submitted, password)) {
       recordFailedAttempt(ip);
+      onEvent?.({ type: 'login_failed', ip });
       res.status(401).json({ ok: false, error: 'Incorrect club password.' });
       return;
     }
 
     clearFailedAttempts(ip);
+    onEvent?.({ type: 'login_success', ip });
     const token = createAuthToken();
     const isSecure = req.secure || req.headers['x-forwarded-proto'] === 'https';
     res.setHeader('Set-Cookie', serializeCookie(token, cookieMaxAgeMs / 1000, isSecure));
@@ -210,6 +220,7 @@ export function createAuthGate(options: AuthGateOptions) {
 
   const handleLogout: RequestHandler = (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
+    onEvent?.({ type: 'logout', ip: getClientIp(req) });
     const isSecure = req.secure || req.headers['x-forwarded-proto'] === 'https';
     res.setHeader('Set-Cookie', serializeCookie('', 0, isSecure));
     res.json({ ok: true });
@@ -228,6 +239,7 @@ export function createAuthGate(options: AuthGateOptions) {
       next();
       return;
     }
+    onEvent?.({ type: 'socket_rejected', ip: getSocketIp(socket.handshake) });
     next(new Error(AUTH_ERROR_CODE));
   };
 

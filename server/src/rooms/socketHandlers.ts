@@ -2,6 +2,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import type { Socket } from 'socket.io';
 import type { ClientToServerEvents, ServerToClientEvents } from '@pokeromatic/shared';
 import type { RoomInstance, RoomManager, RoomParticipant, TypedIO } from './RoomManager.js';
+import { getSocketIp, type UsageMonitor } from '../usageMonitor.js';
 
 type TypedSocket = Socket<ClientToServerEvents, ServerToClientEvents>;
 
@@ -10,9 +11,22 @@ interface SocketContext {
   playerId: string | null;
 }
 
-export function registerSocketHandlers(io: TypedIO, roomManager: RoomManager): void {
+export function registerSocketHandlers(
+  io: TypedIO,
+  roomManager: RoomManager,
+  usageMonitor?: UsageMonitor
+): void {
+  const countRoomConnected = (room: RoomInstance): number => {
+    let count = 0;
+    for (const p of room.participants.values()) {
+      if (p.socketId !== null) count += 1;
+    }
+    return count;
+  };
+
   io.on('connection', (socket: TypedSocket) => {
     const ctx: SocketContext = { roomId: null, playerId: null };
+    usageMonitor?.recordSocketConnect(socket.id, getSocketIp(socket.handshake));
 
     const getRoomAndPlayer = (): { room: RoomInstance; participant: RoomParticipant } | null => {
       if (!ctx.roomId || !ctx.playerId) return null;
@@ -61,6 +75,14 @@ export function registerSocketHandlers(io: TypedIO, roomManager: RoomManager): v
       ctx.playerId = playerId;
       socket.join(room.roomId);
 
+      usageMonitor?.recordRoomCreated({
+        roomId: room.roomId,
+        hostName: name,
+        botCount,
+        activeRooms: roomManager.getActiveRoomCount(),
+        connectedPlayers: roomManager.getConnectedPlayerCount(),
+      });
+
       cb({ ok: true, roomId: room.roomId, playerId, sessionToken });
       roomManager.broadcastRoomState(room);
     });
@@ -91,6 +113,13 @@ export function registerSocketHandlers(io: TypedIO, roomManager: RoomManager): v
           socket.join(room.roomId);
           roomManager.scheduleCleanupIfEmpty(room);
           roomManager.scheduleHostTransferIfNeeded(room);
+          usageMonitor?.recordPlayerJoin({
+            roomId: room.roomId,
+            playerName: existing.name,
+            reconnect: true,
+            roomPlayersConnected: countRoomConnected(room),
+            totalConnectedPlayers: roomManager.getConnectedPlayerCount(),
+          });
           cb({ ok: true, playerId: existing.playerId, sessionToken: existing.sessionToken });
           roomManager.broadcastRoomState(room);
           return;
@@ -130,6 +159,14 @@ export function registerSocketHandlers(io: TypedIO, roomManager: RoomManager): v
       ctx.playerId = playerId;
       socket.join(room.roomId);
       roomManager.scheduleCleanupIfEmpty(room);
+
+      usageMonitor?.recordPlayerJoin({
+        roomId: room.roomId,
+        playerName: name,
+        reconnect: false,
+        roomPlayersConnected: countRoomConnected(room),
+        totalConnectedPlayers: roomManager.getConnectedPlayerCount(),
+      });
 
       cb({ ok: true, playerId, sessionToken });
       roomManager.broadcastRoomState(room);
@@ -183,6 +220,11 @@ export function registerSocketHandlers(io: TypedIO, roomManager: RoomManager): v
       if (wasHost) {
         roomManager.promoteNextHost(room);
       }
+      usageMonitor?.recordPlayerLeave({
+        roomId: room.roomId,
+        playerName: participant.name,
+        roomPlayersConnected: countRoomConnected(room),
+      });
       roomManager.broadcastRoomState(room);
       roomManager.scheduleCleanupIfEmpty(room);
     });
@@ -362,7 +404,9 @@ export function registerSocketHandlers(io: TypedIO, roomManager: RoomManager): v
       }
     });
 
-    socket.on('disconnect', () => {
+    socket.on('disconnect', (reason) => {
+      const disconnectedRoomId = ctx.roomId;
+      usageMonitor?.recordSocketDisconnect(socket.id, reason, disconnectedRoomId);
       const rp = getRoomAndPlayer();
       if (!rp) return;
       const { room, participant } = rp;

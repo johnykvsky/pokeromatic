@@ -8,6 +8,7 @@ import type {
 import { PokerTable } from '../engine/PokerTable.js';
 import { getIceServers } from '../config.js';
 import { loadSavedBlindLevels } from './blindLevelsStore.js';
+import type { RoomUsageSummary, UsageMonitor } from '../usageMonitor.js';
 
 export type TypedIO = Server<ClientToServerEvents, ServerToClientEvents>;
 
@@ -35,9 +36,11 @@ const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export class RoomManager {
   private rooms = new Map<string, RoomInstance>();
   private io: TypedIO;
+  private usageMonitor?: UsageMonitor;
 
-  constructor(io: TypedIO) {
+  constructor(io: TypedIO, usageMonitor?: UsageMonitor) {
     this.io = io;
+    this.usageMonitor = usageMonitor;
   }
 
   generateRoomId(): string {
@@ -69,6 +72,11 @@ export class RoomManager {
         callbacks: {
           onStateChange: () => this.broadcastRoomState(room),
           onSfx: (kind) => this.io.to(roomId).emit('sfx:event', { kind }),
+          onHandStart: (info) =>
+            this.usageMonitor?.recordHandStart({
+              roomId,
+              ...info,
+            }),
         },
       }),
       participants: new Map(),
@@ -83,6 +91,50 @@ export class RoomManager {
 
   getRoom(roomId: string): RoomInstance | undefined {
     return this.rooms.get(roomId.trim().toUpperCase());
+  }
+
+  getActiveRoomCount(): number {
+    return this.rooms.size;
+  }
+
+  getConnectedPlayerCount(): number {
+    let count = 0;
+    for (const room of this.rooms.values()) {
+      for (const participant of room.participants.values()) {
+        if (participant.socketId !== null) {
+          count += 1;
+        }
+      }
+    }
+    return count;
+  }
+
+  getRoomSummaries(): RoomUsageSummary[] {
+    const summaries: RoomUsageSummary[] = [];
+    for (const room of this.rooms.values()) {
+      let playersConnected = 0;
+      for (const participant of room.participants.values()) {
+        if (participant.socketId !== null) {
+          playersConnected += 1;
+        }
+      }
+      let bots = 0;
+      for (const seat of room.table.seats) {
+        if (seat?.isBot) {
+          bots += 1;
+        }
+      }
+      summaries.push({
+        roomId: room.roomId,
+        street: room.table.street,
+        handNumber: room.table.handNumber,
+        isPaused: room.table.isPaused,
+        playersConnected,
+        playersTotal: room.participants.size,
+        bots,
+      });
+    }
+    return summaries;
   }
 
   broadcastRoomState(room: RoomInstance): void {
@@ -111,6 +163,7 @@ export class RoomManager {
         room.table.destroy();
         if (room.hostTransferTimer) clearTimeout(room.hostTransferTimer);
         this.rooms.delete(room.roomId);
+        this.usageMonitor?.recordRoomCleanedUp(room.roomId, this.rooms.size);
       }, 10 * 60 * 1000);
     }
   }
