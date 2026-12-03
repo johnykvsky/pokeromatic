@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Bot, RotateCcw, SlidersHorizontal, X } from 'lucide-react';
-import type {
-  ClientTableState,
-  MessagePacksResponse,
-  TableSettings,
+import {
+  INPUT_LIMITS,
+  parseStrictInt,
+  sanitizeDigitsOnly,
+  type ClientTableState,
+  type MessagePacksResponse,
+  type TableSettings,
 } from '@pokeromatic/shared';
 
 function formatPackLabel(pack: string): string {
@@ -39,9 +42,11 @@ export function HostSettingsModal({
   onKickPlayer,
   onAddBot,
 }: HostSettingsModalProps) {
-  const [timer, setTimer] = useState(tableState.settings.turnTimerSeconds);
+  const [timerInput, setTimerInput] = useState(String(tableState.settings.turnTimerSeconds));
+  const [customRebuy, setCustomRebuy] = useState(Boolean(tableState.settings.customRebuy));
   const [crowdPack, setCrowdPack] = useState(tableState.settings.crowdPack ?? 'standard');
   const [botChatPack, setBotChatPack] = useState(tableState.settings.botChatPack ?? 'standard');
+  const [settingsError, setSettingsError] = useState<string | null>(null);
   const [availablePacks, setAvailablePacks] = useState<MessagePacksResponse>({
     crowd: [tableState.settings.crowdPack ?? 'standard'],
     botChat: [tableState.settings.botChatPack ?? 'standard'],
@@ -51,9 +56,11 @@ export function HostSettingsModal({
     if (open) {
       const currentCrowd = tableState.settings.crowdPack ?? 'standard';
       const currentBot = tableState.settings.botChatPack ?? 'standard';
-      setTimer(tableState.settings.turnTimerSeconds);
+      setTimerInput(String(tableState.settings.turnTimerSeconds));
+      setCustomRebuy(Boolean(tableState.settings.customRebuy));
       setCrowdPack(currentCrowd);
       setBotChatPack(currentBot);
+      setSettingsError(null);
 
       fetch('/api/message-packs')
         .then((r) => r.json())
@@ -71,6 +78,7 @@ export function HostSettingsModal({
   }, [
     open,
     tableState.settings.turnTimerSeconds,
+    tableState.settings.customRebuy,
     tableState.settings.crowdPack,
     tableState.settings.botChatPack,
   ]);
@@ -144,13 +152,31 @@ export function HostSettingsModal({
             <label className="block text-xs text-[#cbb99d]">
               Turn Timer (s, 0=Off)
               <input
-                type="number"
+                type="text"
                 inputMode="numeric"
-                min={0}
-                value={timer}
-                onChange={(e) => setTimer(Number(e.target.value))}
+                pattern="[0-9]*"
+                maxLength={3}
+                value={timerInput}
+                onChange={(e) => {
+                  setTimerInput(sanitizeDigitsOnly(e.target.value, 3));
+                  setSettingsError(null);
+                }}
                 className="no-spinner tabular-nums-club mt-1 w-full rounded-lg border border-[#d4af63]/20 bg-[#1b140e] px-2.5 py-1.5 text-sm font-semibold text-[#f3d999] outline-none focus:border-[#e8c97e]"
               />
+            </label>
+            <label className="flex items-center justify-between gap-2 rounded-lg border border-[#d4af63]/15 bg-[#18110c] px-3 py-2 text-xs font-semibold text-[#e6d7bd] cursor-pointer select-none">
+              <span className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={customRebuy}
+                  onChange={(e) => setCustomRebuy(e.target.checked)}
+                  className="h-4 w-4 rounded border-[#d4af63]/40 bg-[#100b08] accent-[#d4af63] cursor-pointer"
+                />
+                <span>Custom rebuy</span>
+              </span>
+              <span className="text-[11px] font-normal text-[#a89882]">
+                {customRebuy ? 'Players enter stack' : 'Auto stack'}
+              </span>
             </label>
             <div className="grid grid-cols-2 gap-2.5">
               <label className="block text-xs text-[#cbb99d]">
@@ -182,13 +208,28 @@ export function HostSettingsModal({
                 </select>
               </label>
             </div>
+            {settingsError && (
+              <p className="text-xs text-[#f7c8ce]">{settingsError}</p>
+            )}
             <button
               type="button"
               onClick={() => {
+                const parsedTimer = parseStrictInt(
+                  timerInput,
+                  INPUT_LIMITS.MIN_TURN_TIMER_SECONDS,
+                  INPUT_LIMITS.MAX_TURN_TIMER_SECONDS
+                );
+                if (parsedTimer === null) {
+                  setSettingsError(
+                    `Turn timer must be a whole number between ${INPUT_LIMITS.MIN_TURN_TIMER_SECONDS} and ${INPUT_LIMITS.MAX_TURN_TIMER_SECONDS} seconds.`
+                  );
+                  return;
+                }
                 onUpdateSettings({
-                  turnTimerSeconds: timer,
+                  turnTimerSeconds: parsedTimer,
                   crowdPack,
                   botChatPack,
+                  customRebuy,
                 });
                 onClose();
               }}

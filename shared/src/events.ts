@@ -47,7 +47,10 @@ export interface ClientToServerEvents {
     cb: (res: { ok: boolean; error?: string }) => void
   ) => void;
   'room:sitOut': (payload: { sittingOut: boolean }) => void;
-  'room:rebuy': (cb?: (res: { ok: boolean; error?: string }) => void) => void;
+  'room:rebuy': (
+    payload?: { amount?: number },
+    cb?: (res: { ok: boolean; error?: string }) => void
+  ) => void;
   'room:leave': () => void;
 
   'game:action': (

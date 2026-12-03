@@ -134,7 +134,7 @@ describe('PokerTable', () => {
     table.destroy();
   });
 
-  it('gives +1 win to every winner in split pot / multi-pot and handles busted rebuy (BB*20, -2 wins allowing negative)', () => {
+  it('gives +1 win to every winner in split pot / multi-pot and handles busted rebuy (max(startingStack, BB*10), -2 wins allowing negative)', () => {
     const table = createTestTable({ startingStack: 100 });
     table.seatPlayer({ seatIndex: 0, playerId: 'p1', sessionToken: 't1', name: 'Alice', avatarId: 'fox', isHost: true });
     table.seatPlayer({ seatIndex: 1, playerId: 'p2', sessionToken: 't2', name: 'Bob', avatarId: 'wolf', isHost: false });
@@ -171,11 +171,36 @@ describe('PokerTable', () => {
     // Reject rebuy if stack > 0
     expect(table.rebuy('p1').ok).toBe(false);
 
-    // Update big blind to 50, then p2 rebuys -> should get 50 * 20 = 1000, wins 5 - 2 = 3
+    // Update big blind to 50 with startingStack 100, then p2 rebuys -> max(100, 50 * 10) = 500, wins 5 - 2 = 3
     table.updateSettings('p1', { smallBlind: 25, bigBlind: 50 });
     expect(table.rebuy('p2').ok).toBe(true);
-    expect(table.seats[1]?.stack).toBe(1000);
+    expect(table.seats[1]?.stack).toBe(500);
     expect(table.seats[1]?.wins).toBe(3);
+
+    // Raise startingStack to 1000: for BB=20, 50, 100 -> max(1000, BB*10) = 1000; for BB=200 -> 2000
+    table.updateSettings('p1', { startingStack: 1000, smallBlind: 10, bigBlind: 20 });
+    table.seats[1]!.stack = 0;
+    table.seats[1]!.status = 'BUSTED';
+    expect(table.rebuy('p2').ok).toBe(true);
+    expect(table.seats[1]?.stack).toBe(1000);
+
+    table.updateSettings('p1', { smallBlind: 25, bigBlind: 50 });
+    table.seats[1]!.stack = 0;
+    table.seats[1]!.status = 'BUSTED';
+    expect(table.rebuy('p2').ok).toBe(true);
+    expect(table.seats[1]?.stack).toBe(1000);
+
+    table.updateSettings('p1', { smallBlind: 50, bigBlind: 100 });
+    table.seats[1]!.stack = 0;
+    table.seats[1]!.status = 'BUSTED';
+    expect(table.rebuy('p2').ok).toBe(true);
+    expect(table.seats[1]?.stack).toBe(1000);
+
+    table.updateSettings('p1', { smallBlind: 100, bigBlind: 200 });
+    table.seats[1]!.stack = 0;
+    table.seats[1]!.status = 'BUSTED';
+    expect(table.rebuy('p2').ok).toBe(true);
+    expect(table.seats[1]?.stack).toBe(2000);
 
     // Rebuy when wins = 1 -> goes negative (-1), and another rebuy from 0 twice -> -4
     table.seats[1]!.stack = 0;
@@ -568,6 +593,7 @@ describe('PokerTable', () => {
     ).toBe(true);
     expect(table.seats[5]!.wins).toBe(-3);
     expect(table.seats[5]!.rebuys).toBe(2);
+    expect(table.seats[5]!.stack).toBe(1000);
 
     // Give p2 2 wins so the next win reaches target (3)
     table.seats[5]!.wins = 2;
@@ -790,5 +816,70 @@ describe('PokerTable', () => {
     expect(splitWinLogs[0].text).toContain('Main Pot');
     expect(splitWinLogs[1].text).toContain('Side Pot 1');
     split.destroy();
+  });
+
+  it('enforces customRebuy setting and strictly validates custom rebuy stack integers', () => {
+    // 1) customRebuy disabled by default: custom amount is ignored and default formula applies
+    const standardTable = createTestTable({ startingStack: 1000, smallBlind: 10, bigBlind: 20 });
+    expect(standardTable.settings.customRebuy).toBe(false);
+    standardTable.seatPlayer({ seatIndex: 0, playerId: 'p1', sessionToken: 't1', name: 'Alice', avatarId: 'fox', isHost: true });
+    standardTable.seatPlayer({ seatIndex: 1, playerId: 'p2', sessionToken: 't2', name: 'Bob', avatarId: 'baron', isHost: false });
+    standardTable.seats[1]!.stack = 0;
+    standardTable.seats[1]!.status = 'BUSTED';
+    expect(standardTable.rebuy('p2', 99999).ok).toBe(true);
+    expect(standardTable.seats[1]!.stack).toBe(1000);
+
+    // Host can enable customRebuy via updateSettings; invalid settings are ignored
+    standardTable.updateSettings('p1', {
+      customRebuy: true,
+      turnTimerSeconds: 45.7 as unknown as number,
+    });
+    expect(standardTable.settings.customRebuy).toBe(true);
+    expect(standardTable.settings.turnTimerSeconds).toBe(0); // float rejected
+
+    // 2) customRebuy enabled: accepts valid integer (number or digits-only string), rejects invalid input
+    const table = createTestTable({
+      startingStack: 1000,
+      smallBlind: 10,
+      bigBlind: 20,
+      customRebuy: true,
+    });
+    expect(table.settings.customRebuy).toBe(true);
+    table.seatPlayer({ seatIndex: 0, playerId: 'p1', sessionToken: 't1', name: 'Alice', avatarId: 'fox', isHost: true });
+    table.seatPlayer({ seatIndex: 1, playerId: 'p2', sessionToken: 't2', name: 'Bob', avatarId: 'baron', isHost: false });
+
+    table.seats[1]!.stack = 0;
+    table.seats[1]!.status = 'BUSTED';
+
+    expect(table.rebuy('p2', 'abc').ok).toBe(false);
+    expect(table.rebuy('p2', '500.5').ok).toBe(false);
+    expect(table.rebuy('p2', 500.5).ok).toBe(false);
+    expect(table.rebuy('p2', '1e4').ok).toBe(false);
+    expect(table.rebuy('p2', 0).ok).toBe(false);
+    expect(table.rebuy('p2', -500).ok).toBe(false);
+    expect(table.rebuy('p2', 99_999_999).ok).toBe(false);
+    expect(table.seats[1]!.stack).toBe(0);
+    expect(table.seats[1]!.rebuys).toBe(0);
+
+    expect(table.rebuy('p2', 3500).ok).toBe(true);
+    expect(table.seats[1]!.stack).toBe(3500);
+    expect(table.seats[1]!.rebuys).toBe(1);
+    expect(table.seats[1]!.wins).toBe(-2);
+
+    // Digits-only string also parses cleanly to integer
+    table.seats[1]!.stack = 0;
+    table.seats[1]!.status = 'BUSTED';
+    expect(table.rebuy('p2', '2250').ok).toBe(true);
+    expect(table.seats[1]!.stack).toBe(2250);
+    expect(table.seats[1]!.rebuys).toBe(2);
+
+    // hostGrantChips rejects floats and out-of-range amounts
+    table.hostGrantChips('p1', 'p2', 100.5);
+    expect(table.seats[1]!.stack).toBe(2250);
+    table.hostGrantChips('p1', 'p2', 500);
+    expect(table.seats[1]!.stack).toBe(2750);
+
+    standardTable.destroy();
+    table.destroy();
   });
 });

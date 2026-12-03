@@ -9,7 +9,7 @@ No user accounts or database required — deploy with an optional shared club pa
 ## Features
 
 - **Full Texas Hold'em engine:** up to 10 seats, CSPRNG (`crypto.randomInt`) shuffling, side pots, pre-actions, live all-in equity percentages, grayed-out folded cards, and voluntary card reveal at showdown.
-- **Session & tournament controls:** configurable blind-level schedules (persisted locally to `blind-levels.json`), turn timer, session win counters, optional match win target, and busted-player rebuys (`bigBlind * 20`, `-2` wins clamped at `0`).
+- **Session & tournament controls:** configurable 10-level blind schedules (defaulting from `10/20` up to `2500/5000`, persisted locally to `blind-levels.json`), turn timer, session win counters, optional match win target, and busted-player rebuys (`max(startingStack, bigBlind * 10)` or optional host-enabled **Custom rebuy** stack input, `-2` wins).
 - **Voice & table chat:** peer-to-peer WebRTC voice chat (public STUN enabled by default, optional TURN) plus live text chat.
 - **Bots & reaction packs:** add AI bots to fill seats, with customizable crowd and bot-chat reaction packs under `messages/` (includes `standard` and `walaszek`).
 - **Table customization:** club avatars and selectable card-back themes.
@@ -105,7 +105,7 @@ CORS_ORIGIN=
 
 - `client/` — React + Vite + Tailwind frontend
 - `server/` — Express, Socket.IO, poker engine, auth gate, and bot logic
-- `shared/` — Shared TypeScript types, events, and avatar definitions
+- `shared/` — Shared TypeScript types, events, default blind levels, input validation helpers, and avatar definitions
 - `messages/` — JSON message packs for `crowd/` and `bot-chat/` reactions
 
 ## License

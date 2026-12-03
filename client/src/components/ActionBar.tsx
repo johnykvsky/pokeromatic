@@ -1,12 +1,20 @@
 import { useEffect, useState } from 'react';
 import { Check, Eye } from 'lucide-react';
-import type { ClientTableState, PlayerActionPayload, PreAction } from '@pokeromatic/shared';
+import {
+  getRebuyAmount,
+  INPUT_LIMITS,
+  parseStrictInt,
+  sanitizeDigitsOnly,
+  type ClientTableState,
+  type PlayerActionPayload,
+  type PreAction,
+} from '@pokeromatic/shared';
 
 interface ActionBarProps {
   tableState: ClientTableState;
   onAction: (action: PlayerActionPayload) => void;
   onSetPreAction: (preAction: PreAction | null) => void;
-  onRebuy: () => void;
+  onRebuy: (customAmount?: number) => void;
   onShowCards: () => void;
 }
 
@@ -31,16 +39,29 @@ export function ActionBar({
 
   const mySeat = mySeatIndex !== null ? seats[mySeatIndex] : null;
   const isMyTurn = mySeatIndex !== null && activeSeatIndex === mySeatIndex && validActions !== null;
+  const isBusted = Boolean(mySeat && mySeat.stack === 0 && mySeat.status === 'BUSTED');
+  const defaultRebuyStack = getRebuyAmount(settings);
 
   const [betAmount, setBetAmount] = useState<number>(0);
+  const [betInput, setBetInput] = useState<string>('0');
   const [confirmFreeFold, setConfirmFreeFold] = useState(false);
+  const [customRebuyInput, setCustomRebuyInput] = useState<string>(() => String(defaultRebuyStack));
+  const [rebuyError, setRebuyError] = useState<string | null>(null);
 
   useEffect(() => {
     if (validActions) {
       setBetAmount(validActions.minBetTo);
+      setBetInput(String(validActions.minBetTo));
     }
     setConfirmFreeFold(false);
   }, [validActions?.minBetTo, validActions?.maxBetTo, isMyTurn]);
+
+  useEffect(() => {
+    if (isBusted) {
+      setCustomRebuyInput(String(defaultRebuyStack));
+      setRebuyError(null);
+    }
+  }, [isBusted, defaultRebuyStack]);
 
   const BAR_CLASS = 'flex min-h-[76px] sm:h-[104px] w-full flex-col items-center justify-center';
 
@@ -57,11 +78,33 @@ export function ActionBar({
   }
 
   // State C: Busted (optionally alongside Show Cards during showdown)
-  if (mySeat.stack === 0 && mySeat.status === 'BUSTED') {
-    const rebuyStack = settings.bigBlind * 20;
+  if (isBusted) {
+    const handleCustomRebuySubmit = (e: React.FormEvent) => {
+      e.preventDefault();
+      const parsed = parseStrictInt(
+        customRebuyInput,
+        INPUT_LIMITS.MIN_REBUY_STACK,
+        INPUT_LIMITS.MAX_REBUY_STACK
+      );
+      if (parsed === null) {
+        setRebuyError(
+          `Enter a whole number between ${INPUT_LIMITS.MIN_REBUY_STACK} and ${INPUT_LIMITS.MAX_REBUY_STACK.toLocaleString()}.`
+        );
+        return;
+      }
+      setRebuyError(null);
+      onRebuy(parsed);
+    };
+
+    const parsedPreview = parseStrictInt(
+      customRebuyInput,
+      INPUT_LIMITS.MIN_REBUY_STACK,
+      INPUT_LIMITS.MAX_REBUY_STACK
+    );
+
     return (
-      <div className={BAR_CLASS}>
-        <div className="flex items-center justify-center gap-3">
+      <div className={`${BAR_CLASS} gap-1.5`}>
+        <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
           {canShowCards && (
             <button
               type="button"
@@ -72,14 +115,54 @@ export function ActionBar({
               Show Cards
             </button>
           )}
-          <button
-            type="button"
-            onClick={onRebuy}
-            className="btn-brass rounded-xl px-6 py-2.5 text-sm font-extrabold tracking-wide transition cursor-pointer"
-          >
-            Out of chips — Rejoin with {rebuyStack.toLocaleString()} chips (-2 🏆)
-          </button>
+          {settings.customRebuy ? (
+            <form
+              onSubmit={handleCustomRebuySubmit}
+              className="flex flex-wrap items-center justify-center gap-2"
+            >
+              <label className="flex items-center gap-2 rounded-xl border border-[#d4af63]/30 bg-[#18110c] px-3 py-1.5 text-xs font-semibold text-[#cbb99d]">
+                <span>Stack</span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  maxLength={8}
+                  value={customRebuyInput}
+                  onChange={(e) => {
+                    const raw = e.target.value;
+                    const cleaned = sanitizeDigitsOnly(raw, 8);
+                    setCustomRebuyInput(cleaned);
+                    if (raw !== cleaned) {
+                      setRebuyError('Numbers only.');
+                    } else {
+                      setRebuyError(null);
+                    }
+                  }}
+                  aria-label="Custom rebuy stack"
+                  className="no-spinner tabular-nums-club w-24 sm:w-28 rounded-md border border-[#d4af63]/30 bg-[#231912] px-2 py-1 text-right text-sm font-extrabold text-[#f3d999] outline-none focus:border-[#e8c97e]"
+                />
+              </label>
+              <button
+                type="submit"
+                disabled={parsedPreview === null}
+                className="btn-brass rounded-xl px-5 py-2.5 text-sm font-extrabold tracking-wide transition disabled:opacity-45 cursor-pointer"
+              >
+                {parsedPreview !== null
+                  ? `Rejoin with ${parsedPreview.toLocaleString()} chips (-2 🏆)`
+                  : 'Rejoin (-2 🏆)'}
+              </button>
+            </form>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onRebuy()}
+              className="btn-brass rounded-xl px-6 py-2.5 text-sm font-extrabold tracking-wide transition cursor-pointer"
+            >
+              Out of chips — Rejoin with {defaultRebuyStack.toLocaleString()} chips (-2 🏆)
+            </button>
+          )}
         </div>
+        {rebuyError && <p className="text-[11px] font-medium text-[#f7c8ce]">{rebuyError}</p>}
       </div>
     );
   }
@@ -115,8 +198,17 @@ export function ActionBar({
   if (isMyTurn && validActions) {
     const clampedBet = Math.max(
       validActions.minBetTo,
-      Math.min(validActions.maxBetTo, Math.round(betAmount || validActions.minBetTo))
+      Math.min(validActions.maxBetTo, Math.trunc(betAmount || validActions.minBetTo))
     );
+
+    const setIntegerBet = (next: number) => {
+      const clamped = Math.max(
+        validActions.minBetTo,
+        Math.min(validActions.maxBetTo, Math.trunc(next))
+      );
+      setBetAmount(clamped);
+      setBetInput(String(clamped));
+    };
 
     return (
       <div className={`${BAR_CLASS} gap-1.5 sm:gap-2`}>
@@ -127,7 +219,7 @@ export function ActionBar({
                 key={preset.id}
                 type="button"
                 disabled={preset.disabled}
-                onClick={() => setBetAmount(preset.amount)}
+                onClick={() => setIntegerBet(preset.amount)}
                 className={`tabular-nums-club rounded-lg border px-2 py-1 sm:px-3 text-[11px] sm:text-xs font-bold transition ${
                   preset.disabled
                     ? 'border-[#d4af63]/10 bg-[#140f0c]/60 text-[#5c5043] cursor-not-allowed'
@@ -152,16 +244,23 @@ export function ActionBar({
                 max={validActions.maxBetTo}
                 step={1}
                 value={clampedBet}
-                onChange={(e) => setBetAmount(Number(e.target.value))}
+                onChange={(e) => setIntegerBet(Number.parseInt(e.target.value, 10) || validActions.minBetTo)}
                 className="brass-slider flex-1 sm:w-44"
               />
               <input
-                type="number"
+                type="text"
                 inputMode="numeric"
-                min={validActions.minBetTo}
-                max={validActions.maxBetTo}
-                value={clampedBet}
-                onChange={(e) => setBetAmount(Number(e.target.value))}
+                pattern="[0-9]*"
+                maxLength={10}
+                value={betInput}
+                onChange={(e) => {
+                  const digits = sanitizeDigitsOnly(e.target.value, 10);
+                  setBetInput(digits);
+                  if (digits !== '') {
+                    setBetAmount(Number.parseInt(digits, 10));
+                  }
+                }}
+                onBlur={() => setIntegerBet(betAmount)}
                 className="no-spinner tabular-nums-club w-16 sm:w-20 rounded-md border border-[#d4af63]/30 bg-[#211811] px-2 py-0.5 text-right text-xs font-extrabold text-[#f3d999] outline-none focus:border-[#e8c97e]"
               />
             </div>

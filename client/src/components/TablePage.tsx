@@ -454,7 +454,9 @@ export function TablePage({
               tableState={tableState}
               onAction={(action) => socket.emit('game:action', action)}
               onSetPreAction={(pa) => socket.emit('game:setPreAction', pa)}
-              onRebuy={() => socket.emit('room:rebuy')}
+              onRebuy={(amount) =>
+                socket.emit('room:rebuy', amount !== undefined ? { amount } : undefined)
+              }
               onShowCards={() => socket.emit('game:showCards')}
             />
           </footer>

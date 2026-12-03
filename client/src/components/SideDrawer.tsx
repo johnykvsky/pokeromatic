@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Send, X } from 'lucide-react';
-import type { ActionLogEntry } from '@pokeromatic/shared';
+import { INPUT_LIMITS, sanitizeChatText, type ActionLogEntry } from '@pokeromatic/shared';
 
 interface SideDrawerProps {
   open: boolean;
@@ -23,9 +23,9 @@ export function SideDrawer({ open, logs, onClose, onSendChat }: SideDrawerProps)
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    const trimmed = text.trim();
-    if (!trimmed) return;
-    onSendChat(trimmed);
+    const cleaned = sanitizeChatText(text);
+    if (!cleaned) return;
+    onSendChat(cleaned);
     setText('');
   };
 
@@ -73,7 +73,7 @@ export function SideDrawer({ open, logs, onClose, onSendChat }: SideDrawerProps)
           value={text}
           onChange={(e) => setText(e.target.value)}
           placeholder="Message the table..."
-          maxLength={300}
+          maxLength={INPUT_LIMITS.MAX_CHAT_LENGTH}
           className="flex-1 rounded-lg border border-[#d4af63]/25 bg-[#1a130e] px-3 py-1.5 text-xs text-[#f4ecdc] placeholder-[#7c6d5c] outline-none focus:border-[#e8c97e]"
         />
         <button

@@ -1,6 +1,16 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { Socket } from 'socket.io';
-import type { ClientToServerEvents, ServerToClientEvents } from '@pokeromatic/shared';
+import {
+  INPUT_LIMITS,
+  parseStrictInt,
+  sanitizeAvatarId,
+  sanitizeChatText,
+  sanitizePlayerName,
+  sanitizeRoomCode,
+  toSafeInt,
+  type ClientToServerEvents,
+  type ServerToClientEvents,
+} from '@pokeromatic/shared';
 import type { RoomInstance, RoomManager, RoomParticipant, TypedIO } from './RoomManager.js';
 import { getSocketIp, type UsageMonitor } from '../usageMonitor.js';
 
@@ -9,6 +19,10 @@ type TypedSocket = Socket<ClientToServerEvents, ServerToClientEvents>;
 interface SocketContext {
   roomId: string | null;
   playerId: string | null;
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
 export function registerSocketHandlers(
@@ -38,9 +52,16 @@ export function registerSocketHandlers(
     };
 
     socket.on('room:create', (payload, cb) => {
-      const name = payload.name?.trim().slice(0, 28) || 'Player';
-      const avatarId = payload.avatarId || 'fox';
-      const room = roomManager.createRoom(payload.settings);
+      const respond = typeof cb === 'function' ? cb : () => {};
+      if (!isPlainObject(payload)) {
+        respond({ ok: false, error: 'Invalid room creation request.' });
+        return;
+      }
+
+      const name = sanitizePlayerName(payload.name) || 'Player';
+      const avatarId = sanitizeAvatarId(payload.avatarId, 'fox');
+      const settings = isPlainObject(payload.settings) ? payload.settings : undefined;
+      const room = roomManager.createRoom(settings);
       const playerId = randomUUID();
       const sessionToken = randomBytes(16).toString('hex');
 
@@ -68,7 +89,12 @@ export function registerSocketHandlers(
       });
 
       // Optionally seat requested bot players (0..9) spaced naturally around the table
-      const botCount = Math.max(0, Math.min(9, Math.floor(Number(payload.botCount) || 0)));
+      const botCount = toSafeInt(
+        payload.botCount,
+        0,
+        INPUT_LIMITS.MIN_BOT_COUNT,
+        INPUT_LIMITS.MAX_BOT_COUNT
+      );
       room.table.addBots(botCount);
 
       ctx.roomId = room.roomId;
@@ -83,22 +109,29 @@ export function registerSocketHandlers(
         connectedPlayers: roomManager.getConnectedPlayerCount(),
       });
 
-      cb({ ok: true, roomId: room.roomId, playerId, sessionToken });
+      respond({ ok: true, roomId: room.roomId, playerId, sessionToken });
       roomManager.broadcastRoomState(room);
     });
 
     socket.on('room:join', (payload, cb) => {
-      const room = roomManager.getRoom(payload.roomId);
-      if (!room) {
-        cb({ ok: false, error: 'Table not found. Check the room code.' });
+      const respond = typeof cb === 'function' ? cb : () => {};
+      if (!isPlainObject(payload)) {
+        respond({ ok: false, error: 'Invalid join request.' });
         return;
       }
 
-      const name = payload.name?.trim().slice(0, 28) || 'Player';
-      const avatarId = payload.avatarId || 'fox';
+      const cleanRoomId = sanitizeRoomCode(payload.roomId);
+      const room = cleanRoomId ? roomManager.getRoom(cleanRoomId) : undefined;
+      if (!room) {
+        respond({ ok: false, error: 'Table not found. Check the room code.' });
+        return;
+      }
+
+      const name = sanitizePlayerName(payload.name) || 'Player';
+      const avatarId = sanitizeAvatarId(payload.avatarId, 'fox');
 
       // Reconnect via sessionToken if valid
-      if (payload.sessionToken) {
+      if (typeof payload.sessionToken === 'string' && payload.sessionToken.length <= 128) {
         const existingId = room.tokenToPlayerId.get(payload.sessionToken);
         const existing = existingId ? room.participants.get(existingId) : undefined;
         if (existing) {
@@ -120,7 +153,7 @@ export function registerSocketHandlers(
             roomPlayersConnected: countRoomConnected(room),
             totalConnectedPlayers: roomManager.getConnectedPlayerCount(),
           });
-          cb({ ok: true, playerId: existing.playerId, sessionToken: existing.sessionToken });
+          respond({ ok: true, playerId: existing.playerId, sessionToken: existing.sessionToken });
           roomManager.broadcastRoomState(room);
           return;
         }
@@ -144,9 +177,14 @@ export function registerSocketHandlers(
       room.tokenToPlayerId.set(sessionToken, playerId);
 
       // Optional requested seat or auto-seat if available
-      if (typeof payload.seatIndex === 'number') {
+      const requestedSeat = parseStrictInt(
+        payload.seatIndex,
+        INPUT_LIMITS.MIN_SEAT_INDEX,
+        INPUT_LIMITS.MAX_SEAT_INDEX
+      );
+      if (requestedSeat !== null) {
         room.table.seatPlayer({
-          seatIndex: payload.seatIndex,
+          seatIndex: requestedSeat,
           playerId,
           sessionToken,
           name,
@@ -168,41 +206,56 @@ export function registerSocketHandlers(
         totalConnectedPlayers: roomManager.getConnectedPlayerCount(),
       });
 
-      cb({ ok: true, playerId, sessionToken });
+      respond({ ok: true, playerId, sessionToken });
       roomManager.broadcastRoomState(room);
     });
 
     socket.on('room:sit', (payload, cb) => {
+      const respond = typeof cb === 'function' ? cb : () => {};
       const rp = getRoomAndPlayer();
       if (!rp) {
-        cb({ ok: false, error: 'Not in a room.' });
+        respond({ ok: false, error: 'Not in a room.' });
+        return;
+      }
+      const seatIndex = isPlainObject(payload)
+        ? parseStrictInt(payload.seatIndex, INPUT_LIMITS.MIN_SEAT_INDEX, INPUT_LIMITS.MAX_SEAT_INDEX)
+        : null;
+      if (seatIndex === null) {
+        respond({ ok: false, error: 'Invalid seat index.' });
         return;
       }
       const res = rp.room.table.seatPlayer({
-        seatIndex: payload.seatIndex,
+        seatIndex,
         playerId: rp.participant.playerId,
         sessionToken: rp.participant.sessionToken,
         name: rp.participant.name,
         avatarId: rp.participant.avatarId,
         isHost: rp.participant.isHost,
       });
-      cb(res);
+      respond(res);
     });
 
     socket.on('room:sitOut', (payload) => {
       const rp = getRoomAndPlayer();
-      if (!rp) return;
-      rp.room.table.setSitOut(rp.participant.playerId, payload.sittingOut);
+      if (!rp || !isPlainObject(payload)) return;
+      rp.room.table.setSitOut(rp.participant.playerId, Boolean(payload.sittingOut));
     });
 
-    socket.on('room:rebuy', (cb) => {
+    socket.on('room:rebuy', (payloadOrCb, maybeCb) => {
+      const cb = typeof payloadOrCb === 'function' ? payloadOrCb : maybeCb;
+      const payload = typeof payloadOrCb === 'function' ? undefined : payloadOrCb;
       const rp = getRoomAndPlayer();
       if (!rp) {
-        cb?.({ ok: false, error: 'Not in a room.' });
+        if (typeof cb === 'function') cb({ ok: false, error: 'Not in a room.' });
         return;
       }
-      const res = rp.room.table.rebuy(rp.participant.playerId);
-      cb?.(res);
+      const customAmount = isPlainObject(payload) ? payload.amount : undefined;
+      const res = rp.room.table.rebuy(rp.participant.playerId, customAmount);
+      if (typeof cb === 'function') {
+        cb(res);
+      } else if (!res.ok && res.error) {
+        socket.emit('table:error', { message: res.error });
+      }
     });
 
     socket.on('room:leave', () => {
@@ -232,16 +285,21 @@ export function registerSocketHandlers(
     socket.on('game:action', (payload, cb) => {
       const rp = getRoomAndPlayer();
       if (!rp) {
-        cb?.({ ok: false, error: 'Not in a room.' });
+        if (typeof cb === 'function') cb({ ok: false, error: 'Not in a room.' });
         return;
       }
-      const res = rp.room.table.handleAction(rp.participant.playerId, payload);
-      cb?.(res);
+      if (!isPlainObject(payload)) {
+        if (typeof cb === 'function') cb({ ok: false, error: 'Invalid action.' });
+        return;
+      }
+      const res = rp.room.table.handleAction(rp.participant.playerId, payload as Parameters<typeof rp.room.table.handleAction>[1]);
+      if (typeof cb === 'function') cb(res);
     });
 
     socket.on('game:setPreAction', (payload) => {
       const rp = getRoomAndPlayer();
       if (!rp) return;
+      if (payload !== null && !isPlainObject(payload)) return;
       rp.room.table.setPreAction(rp.participant.playerId, payload);
     });
 
@@ -277,14 +335,20 @@ export function registerSocketHandlers(
 
     socket.on('host:updateSettings', (payload) => {
       const rp = getRoomAndPlayer();
-      if (!rp) return;
+      if (!rp || !isPlainObject(payload)) return;
       rp.room.table.updateSettings(rp.participant.playerId, payload);
     });
 
     socket.on('host:rebuyPlayer', (payload) => {
       const rp = getRoomAndPlayer();
-      if (!rp) return;
-      rp.room.table.hostGrantChips(rp.participant.playerId, payload.playerId, payload.amount);
+      if (!rp || !isPlainObject(payload) || typeof payload.playerId !== 'string') return;
+      const amount = parseStrictInt(
+        payload.amount,
+        INPUT_LIMITS.MIN_REBUY_STACK,
+        INPUT_LIMITS.MAX_REBUY_STACK
+      );
+      if (amount === null) return;
+      rp.room.table.hostGrantChips(rp.participant.playerId, payload.playerId, amount);
     });
 
     socket.on('host:addBot', () => {
@@ -299,6 +363,9 @@ export function registerSocketHandlers(
     socket.on('host:kickPlayer', (payload) => {
       const rp = getRoomAndPlayer();
       if (!rp || !rp.participant.isHost) return;
+      if (!isPlainObject(payload) || typeof payload.playerId !== 'string' || !payload.playerId) {
+        return;
+      }
       if (payload.playerId === rp.participant.playerId) return;
 
       const target = rp.room.participants.get(payload.playerId);
@@ -323,8 +390,8 @@ export function registerSocketHandlers(
 
     socket.on('chat:send', (payload) => {
       const rp = getRoomAndPlayer();
-      if (!rp) return;
-      const text = payload.text?.trim().slice(0, 300);
+      if (!rp || !isPlainObject(payload)) return;
+      const text = sanitizeChatText(payload.text);
       if (!text) return;
       rp.room.table.addChatMessage({
         senderId: rp.participant.playerId,
@@ -360,7 +427,7 @@ export function registerSocketHandlers(
 
     socket.on('voice:setMuted', (payload) => {
       const rp = getRoomAndPlayer();
-      if (!rp) return;
+      if (!rp || !isPlainObject(payload)) return;
       const seat = rp.room.table.findSeatByPlayerId(rp.participant.playerId);
       if (seat) {
         seat.isMuted = Boolean(payload.isMuted);
@@ -370,7 +437,8 @@ export function registerSocketHandlers(
 
     socket.on('rtc:offer', (payload) => {
       const rp = getRoomAndPlayer();
-      if (!rp) return;
+      if (!rp || !isPlainObject(payload) || typeof payload.targetPlayerId !== 'string') return;
+      if (!isPlainObject(payload.sdp)) return;
       const target = rp.room.participants.get(payload.targetPlayerId);
       if (target?.socketId) {
         io.to(target.socketId).emit('rtc:offer', {
@@ -382,7 +450,8 @@ export function registerSocketHandlers(
 
     socket.on('rtc:answer', (payload) => {
       const rp = getRoomAndPlayer();
-      if (!rp) return;
+      if (!rp || !isPlainObject(payload) || typeof payload.targetPlayerId !== 'string') return;
+      if (!isPlainObject(payload.sdp)) return;
       const target = rp.room.participants.get(payload.targetPlayerId);
       if (target?.socketId) {
         io.to(target.socketId).emit('rtc:answer', {
@@ -394,7 +463,8 @@ export function registerSocketHandlers(
 
     socket.on('rtc:ice', (payload) => {
       const rp = getRoomAndPlayer();
-      if (!rp) return;
+      if (!rp || !isPlainObject(payload) || typeof payload.targetPlayerId !== 'string') return;
+      if (!isPlainObject(payload.candidate)) return;
       const target = rp.room.participants.get(payload.targetPlayerId);
       if (target?.socketId) {
         io.to(target.socketId).emit('rtc:ice', {

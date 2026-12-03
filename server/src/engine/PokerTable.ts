@@ -1,22 +1,26 @@
 import { randomInt, randomUUID } from 'node:crypto';
-import type {
-  ActionLogEntry,
-  BlindLevel,
-  Card,
-  CardBackTheme,
-  ChatMessage,
-  ClientTableState,
-  HandWinnerSummary,
-  IceServerConfig,
-  MatchWinner,
-  PlayerActionPayload,
-  PlayerStatus,
-  PotDisplay,
-  PreAction,
-  SeatState,
-  Street,
-  TableSettings,
-  ValidActionsInfo,
+import {
+  getRebuyAmount,
+  INPUT_LIMITS,
+  parseStrictInt,
+  toSafeInt,
+  type ActionLogEntry,
+  type BlindLevel,
+  type Card,
+  type CardBackTheme,
+  type ChatMessage,
+  type ClientTableState,
+  type HandWinnerSummary,
+  type IceServerConfig,
+  type MatchWinner,
+  type PlayerActionPayload,
+  type PlayerStatus,
+  type PotDisplay,
+  type PreAction,
+  type SeatState,
+  type Street,
+  type TableSettings,
+  type ValidActionsInfo,
 } from '@pokeromatic/shared';
 import { createShuffledDeck } from './deck.js';
 import { buildSidePots, sortWinnersClockwise } from './pots.js';
@@ -131,6 +135,7 @@ const DEFAULT_SETTINGS: TableSettings = {
   crowdPack: DEFAULT_MESSAGE_PACK,
   botChatPack: DEFAULT_MESSAGE_PACK,
   winningCountTarget: 0,
+  customRebuy: false,
 };
 
 function normalizeBlindLevels(
@@ -138,14 +143,34 @@ function normalizeBlindLevels(
   fallbackSb: number,
   fallbackBb: number
 ): BlindLevel[] {
-  if (!levels || levels.length === 0) {
+  if (!Array.isArray(levels) || levels.length === 0) {
     return [{ smallBlind: fallbackSb, bigBlind: fallbackBb, durationMinutes: 0 }];
   }
-  return levels.slice(0, 10).map((lvl) => ({
-    smallBlind: Math.max(1, Math.floor(Number(lvl.smallBlind) || fallbackSb)),
-    bigBlind: Math.max(2, Math.floor(Number(lvl.bigBlind) || fallbackBb)),
-    durationMinutes: Math.max(0, Number(lvl.durationMinutes) || 0),
-  }));
+  return levels.slice(0, 10).map((raw) => {
+    const lvl = raw && typeof raw === 'object' ? raw : ({} as Partial<BlindLevel>);
+    const smallBlind = toSafeInt(
+      lvl.smallBlind,
+      fallbackSb,
+      INPUT_LIMITS.MIN_SMALL_BLIND,
+      INPUT_LIMITS.MAX_BLIND
+    );
+    const bigBlind = Math.max(
+      smallBlind,
+      toSafeInt(
+        lvl.bigBlind,
+        Math.max(fallbackBb, smallBlind),
+        INPUT_LIMITS.MIN_BIG_BLIND,
+        INPUT_LIMITS.MAX_BLIND
+      )
+    );
+    const durationMinutes = toSafeInt(
+      lvl.durationMinutes,
+      0,
+      INPUT_LIMITS.MIN_LEVEL_DURATION_MINUTES,
+      INPUT_LIMITS.MAX_LEVEL_DURATION_MINUTES
+    );
+    return { smallBlind, bigBlind, durationMinutes };
+  });
 }
 
 export class PokerTable {
@@ -172,7 +197,7 @@ export class PokerTable {
   iceServers: IceServerConfig[];
   cardBackTheme: CardBackTheme = pickRandomCardBackTheme();
 
-  /** Tracks busted sessionTokens so leaving & re-sitting cannot bypass BB*20, -2 wins, and rebuy count */
+  /** Tracks busted sessionTokens so leaving & re-sitting cannot bypass rebuy stack, -2 wins, and rebuy count */
   private bustedTokens = new Map<string, { wins: number; rebuys: number }>();
 
   private deck: Card[] = [];
@@ -206,21 +231,54 @@ export class PokerTable {
 
   constructor(options: PokerTableOptions) {
     this.roomId = options.roomId;
-    const sb = Math.max(1, Math.floor(options.settings?.smallBlind ?? DEFAULT_SETTINGS.smallBlind));
-    const bb = Math.max(2, Math.floor(options.settings?.bigBlind ?? DEFAULT_SETTINGS.bigBlind));
-    const blindLevels = normalizeBlindLevels(options.settings?.blindLevels, sb, bb);
-    const rawWinTarget = Number(options.settings?.winningCountTarget) || 0;
-    const winningCountTarget =
-      rawWinTarget > 0 ? Math.max(1, Math.min(999, Math.floor(rawWinTarget))) : 0;
+    const rawSettings =
+      options.settings && typeof options.settings === 'object' ? options.settings : {};
+    const sb = toSafeInt(
+      rawSettings.smallBlind,
+      DEFAULT_SETTINGS.smallBlind,
+      INPUT_LIMITS.MIN_SMALL_BLIND,
+      INPUT_LIMITS.MAX_BLIND
+    );
+    const bb = Math.max(
+      sb,
+      toSafeInt(
+        rawSettings.bigBlind,
+        DEFAULT_SETTINGS.bigBlind,
+        INPUT_LIMITS.MIN_BIG_BLIND,
+        INPUT_LIMITS.MAX_BLIND
+      )
+    );
+    const blindLevels = normalizeBlindLevels(rawSettings.blindLevels, sb, bb);
+    const startingStack = toSafeInt(
+      rawSettings.startingStack,
+      DEFAULT_SETTINGS.startingStack,
+      INPUT_LIMITS.MIN_STARTING_STACK,
+      INPUT_LIMITS.MAX_STARTING_STACK
+    );
+    const turnTimerSeconds = toSafeInt(
+      rawSettings.turnTimerSeconds,
+      DEFAULT_SETTINGS.turnTimerSeconds,
+      INPUT_LIMITS.MIN_TURN_TIMER_SECONDS,
+      INPUT_LIMITS.MAX_TURN_TIMER_SECONDS
+    );
+    const rawWinTarget = toSafeInt(
+      rawSettings.winningCountTarget,
+      0,
+      0,
+      INPUT_LIMITS.MAX_WINNING_COUNT_TARGET
+    );
+    const winningCountTarget = rawWinTarget > 0 ? rawWinTarget : 0;
     this.settings = {
       ...DEFAULT_SETTINGS,
-      ...options.settings,
       smallBlind: blindLevels[0].smallBlind,
       bigBlind: blindLevels[0].bigBlind,
+      startingStack,
+      turnTimerSeconds,
       blindLevels,
-      crowdPack: resolveValidCrowdPack(options.settings?.crowdPack),
-      botChatPack: resolveValidBotChatPack(options.settings?.botChatPack),
+      crowdPack: resolveValidCrowdPack(rawSettings.crowdPack),
+      botChatPack: resolveValidBotChatPack(rawSettings.botChatPack),
       winningCountTarget,
+      customRebuy: Boolean(rawSettings.customRebuy),
     };
     this.minRaiseIncrement = this.settings.bigBlind;
     this.iceServers = options.iceServers ?? [];
@@ -532,7 +590,7 @@ export class PokerTable {
     let initialRebuys = 0;
     const previousBusted = this.bustedTokens.get(sessionToken);
     if (previousBusted !== undefined) {
-      initialStack = this.settings.bigBlind * 20;
+      initialStack = getRebuyAmount(this.settings);
       initialWins = previousBusted.wins - 2;
       initialRebuys = previousBusted.rebuys + 1;
       this.bustedTokens.delete(sessionToken);
@@ -795,7 +853,7 @@ export class PokerTable {
     this.callbacks.onStateChange?.();
   }
 
-  rebuy(playerId: string): { ok: boolean; error?: string } {
+  rebuy(playerId: string, customAmount?: unknown): { ok: boolean; error?: string } {
     const seat = this.findSeatByPlayerId(playerId);
     if (!seat) {
       return { ok: false, error: 'You are not seated.' };
@@ -804,7 +862,21 @@ export class PokerTable {
       return { ok: false, error: 'You still have chips.' };
     }
 
-    const rebuyAmount = this.settings.bigBlind * 20;
+    let rebuyAmount = getRebuyAmount(this.settings);
+    if (this.settings.customRebuy && customAmount !== undefined) {
+      const parsed = parseStrictInt(
+        customAmount,
+        INPUT_LIMITS.MIN_REBUY_STACK,
+        INPUT_LIMITS.MAX_REBUY_STACK
+      );
+      if (parsed === null) {
+        return {
+          ok: false,
+          error: `Rebuy stack must be a whole number between ${INPUT_LIMITS.MIN_REBUY_STACK} and ${INPUT_LIMITS.MAX_REBUY_STACK.toLocaleString()}.`,
+        };
+      }
+      rebuyAmount = parsed;
+    }
     seat.stack = rebuyAmount;
     seat.wins -= 2;
     seat.rebuys += 1;
@@ -969,8 +1041,9 @@ export class PokerTable {
   updateSettings(requesterId: string, partial: Partial<TableSettings>): void {
     const requester = this.findSeatByPlayerId(requesterId);
     if (!requester || !requester.isHost) return;
+    if (!partial || typeof partial !== 'object') return;
 
-    if (partial.blindLevels && partial.blindLevels.length > 0) {
+    if (Array.isArray(partial.blindLevels) && partial.blindLevels.length > 0) {
       this.settings.blindLevels = normalizeBlindLevels(
         partial.blindLevels,
         this.settings.smallBlind,
@@ -989,11 +1062,21 @@ export class PokerTable {
         this.startLevelTimer();
       }
     } else {
-      if (typeof partial.smallBlind === 'number' && partial.smallBlind >= 1) {
-        this.settings.smallBlind = Math.floor(partial.smallBlind);
+      const nextSb =
+        partial.smallBlind !== undefined
+          ? parseStrictInt(partial.smallBlind, INPUT_LIMITS.MIN_SMALL_BLIND, INPUT_LIMITS.MAX_BLIND)
+          : null;
+      const nextBb =
+        partial.bigBlind !== undefined
+          ? parseStrictInt(partial.bigBlind, INPUT_LIMITS.MIN_BIG_BLIND, INPUT_LIMITS.MAX_BLIND)
+          : null;
+      if (nextSb !== null) {
+        this.settings.smallBlind = nextSb;
       }
-      if (typeof partial.bigBlind === 'number' && partial.bigBlind >= 2) {
-        this.settings.bigBlind = Math.floor(partial.bigBlind);
+      if (nextBb !== null) {
+        this.settings.bigBlind = Math.max(this.settings.smallBlind, nextBb);
+      } else if (nextSb !== null && this.settings.bigBlind < nextSb) {
+        this.settings.bigBlind = Math.max(INPUT_LIMITS.MIN_BIG_BLIND, nextSb);
       }
       if (this.settings.blindLevels[this.currentLevelIndex]) {
         this.settings.blindLevels[this.currentLevelIndex].smallBlind = this.settings.smallBlind;
@@ -1001,11 +1084,25 @@ export class PokerTable {
       }
     }
 
-    if (typeof partial.startingStack === 'number' && partial.startingStack >= 20) {
-      this.settings.startingStack = Math.floor(partial.startingStack);
+    if (partial.startingStack !== undefined) {
+      const parsedStack = parseStrictInt(
+        partial.startingStack,
+        INPUT_LIMITS.MIN_STARTING_STACK,
+        INPUT_LIMITS.MAX_STARTING_STACK
+      );
+      if (parsedStack !== null) {
+        this.settings.startingStack = parsedStack;
+      }
     }
-    if (typeof partial.turnTimerSeconds === 'number' && partial.turnTimerSeconds >= 0) {
-      this.settings.turnTimerSeconds = Math.floor(partial.turnTimerSeconds);
+    if (partial.turnTimerSeconds !== undefined) {
+      const parsedTimer = parseStrictInt(
+        partial.turnTimerSeconds,
+        INPUT_LIMITS.MIN_TURN_TIMER_SECONDS,
+        INPUT_LIMITS.MAX_TURN_TIMER_SECONDS
+      );
+      if (parsedTimer !== null) {
+        this.settings.turnTimerSeconds = parsedTimer;
+      }
     }
     if (typeof partial.crowdPack === 'string') {
       this.settings.crowdPack = resolveValidCrowdPack(partial.crowdPack);
@@ -1013,9 +1110,18 @@ export class PokerTable {
     if (typeof partial.botChatPack === 'string') {
       this.settings.botChatPack = resolveValidBotChatPack(partial.botChatPack);
     }
-    if (typeof partial.winningCountTarget === 'number' && Number.isFinite(partial.winningCountTarget)) {
-      const raw = Math.floor(partial.winningCountTarget);
-      this.settings.winningCountTarget = raw > 0 ? Math.max(1, Math.min(999, raw)) : 0;
+    if (partial.winningCountTarget !== undefined) {
+      const parsedTarget = parseStrictInt(
+        partial.winningCountTarget,
+        0,
+        INPUT_LIMITS.MAX_WINNING_COUNT_TARGET
+      );
+      if (parsedTarget !== null) {
+        this.settings.winningCountTarget = parsedTarget;
+      }
+    }
+    if (typeof partial.customRebuy === 'boolean') {
+      this.settings.customRebuy = partial.customRebuy;
     }
     this.addLog(
       'system',
@@ -1028,8 +1134,8 @@ export class PokerTable {
     const requester = this.findSeatByPlayerId(requesterId);
     if (!requester || !requester.isHost) return;
     const target = this.findSeatByPlayerId(targetPlayerId);
-    if (!target || !Number.isFinite(amount) || amount <= 0) return;
-    const grant = Math.floor(amount);
+    const grant = parseStrictInt(amount, INPUT_LIMITS.MIN_REBUY_STACK, INPUT_LIMITS.MAX_REBUY_STACK);
+    if (!target || grant === null) return;
     target.stack += grant;
     if (target.status === 'BUSTED') {
       target.status =
@@ -1351,11 +1457,18 @@ export class PokerTable {
       return;
     }
 
+    if (!preAction || typeof preAction !== 'object') return;
     if (preAction.type === 'CALL') {
       const toCall = Math.max(0, this.currentBet - seat.currentBet);
       seat.preAction = { type: 'CALL', callAmount: Math.min(toCall, seat.stack) };
+    } else if (
+      preAction.type === 'FOLD' ||
+      preAction.type === 'CHECK_FOLD' ||
+      preAction.type === 'CHECK'
+    ) {
+      seat.preAction = { type: preAction.type };
     } else {
-      seat.preAction = preAction;
+      return;
     }
 
     this.callbacks.onStateChange?.();
@@ -1391,6 +1504,9 @@ export class PokerTable {
     playerId: string,
     payload: PlayerActionPayload
   ): { ok: boolean; error?: string } {
+    if (!payload || typeof payload !== 'object') {
+      return { ok: false, error: 'Invalid action payload.' };
+    }
     const seat = this.findSeatByPlayerId(playerId);
     if (!seat || this.activeSeatIndex !== seat.seatIndex) {
       return { ok: false, error: 'It is not your turn.' };
@@ -1455,7 +1571,7 @@ export class PokerTable {
         return { ok: false, error: 'Cannot bet or raise right now.' };
       }
       const targetBet = payload.amount;
-      if (!Number.isInteger(targetBet)) {
+      if (typeof targetBet !== 'number' || !Number.isSafeInteger(targetBet)) {
         return { ok: false, error: 'Bet amount must be an integer.' };
       }
       const isAllIn = targetBet === valid.maxBetTo;

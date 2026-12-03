@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { MessageSquare, ScrollText, Send, Users, X } from 'lucide-react';
-import type { ActionLogEntry, ChatMessage } from '@pokeromatic/shared';
+import {
+  INPUT_LIMITS,
+  sanitizeChatText,
+  type ActionLogEntry,
+  type ChatMessage,
+} from '@pokeromatic/shared';
 import { AvatarBadge } from './AvatarBadge';
 
 interface ChatPanelProps {
@@ -42,9 +47,9 @@ export function ChatPanel({
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    const trimmed = text.trim();
-    if (!trimmed) return;
-    onSendChat(trimmed);
+    const cleaned = sanitizeChatText(text);
+    if (!cleaned) return;
+    onSendChat(cleaned);
     setText('');
   };
 
@@ -175,7 +180,7 @@ export function ChatPanel({
               value={text}
               onChange={(e) => setText(e.target.value)}
               placeholder="Write a message..."
-              maxLength={300}
+              maxLength={INPUT_LIMITS.MAX_CHAT_LENGTH}
               className="min-w-0 flex-1 rounded-xl border border-[#d4af63]/25 bg-[#1b140e] px-3 py-2 text-sm text-[#f4ecdc] placeholder-[#7c6d5c] outline-none focus:border-[#e8c97e]"
             />
             <button

@@ -17,7 +17,7 @@ import { APP_VERSION } from './version.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 app.set('trust proxy', 1);
-app.use(express.json());
+app.use(express.json({ limit: '32kb' }));
 const httpServer = http.createServer(app);
 const usageMonitor = new UsageMonitor();
 const authGate = createAuthGate({

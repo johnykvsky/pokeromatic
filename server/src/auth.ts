@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import type { Request, Response, NextFunction, RequestHandler } from 'express';
 import type { Socket } from 'socket.io';
+import { INPUT_LIMITS } from '@pokeromatic/shared';
 import { getSocketIp, type AuthAuditEvent } from './usageMonitor.js';
 
 export const AUTH_COOKIE_NAME = 'pokeromatic_auth';
@@ -203,7 +204,11 @@ export function createAuthGate(options: AuthGateOptions) {
     }
 
     const submitted = typeof req.body?.password === 'string' ? req.body.password.trim() : '';
-    if (!submitted || !safeEqualString(submitted, password)) {
+    if (
+      !submitted ||
+      submitted.length > INPUT_LIMITS.MAX_PASSWORD_LENGTH ||
+      !safeEqualString(submitted, password)
+    ) {
       recordFailedAttempt(ip);
       onEvent?.({ type: 'login_failed', ip });
       res.status(401).json({ ok: false, error: 'Incorrect club password.' });

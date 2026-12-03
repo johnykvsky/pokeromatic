@@ -2,6 +2,12 @@ import { useEffect, useState } from 'react';
 import { Dices, SlidersHorizontal } from 'lucide-react';
 import {
   AVATARS,
+  INPUT_LIMITS,
+  parseStrictInt,
+  sanitizeDigitsOnly,
+  sanitizePlayerName,
+  sanitizeRoomCode,
+  toSafeInt,
   type BlindLevel,
   type MessagePacksResponse,
   type TableSettings,
@@ -85,12 +91,13 @@ export function LobbyPage({
   const [mode, setMode] = useState<'create' | 'join'>(initialRoomCode ? 'join' : 'create');
   const [name, setName] = useState(() => generateRandomName());
   const [avatarId, setAvatarId] = useState(() => pickRandomAvatarId());
-  const [roomCode, setRoomCode] = useState(initialRoomCode ?? '');
-  const [startingStack, setStartingStack] = useState(1000);
-  const [turnTimerSeconds, setTurnTimerSeconds] = useState(30);
+  const [roomCode, setRoomCode] = useState(sanitizeRoomCode(initialRoomCode ?? ''));
+  const [startingStackInput, setStartingStackInput] = useState('1000');
+  const [turnTimerInput, setTurnTimerInput] = useState('30');
   const [botCount, setBotCount] = useState(0);
   const [winningCountEnabled, setWinningCountEnabled] = useState(false);
-  const [winningCountTarget, setWinningCountTarget] = useState(25);
+  const [winningCountInput, setWinningCountInput] = useState('25');
+  const [customRebuy, setCustomRebuy] = useState(false);
   const [availablePacks, setAvailablePacks] = useState<MessagePacksResponse>({
     crowd: ['none', 'standard'],
     botChat: ['none', 'standard'],
@@ -118,14 +125,61 @@ export function LobbyPage({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    const trimmedName = name.trim();
+    const trimmedName = sanitizePlayerName(name);
     if (!trimmedName) {
       setError('Please enter your display name.');
       return;
     }
 
-    setSubmitting(true);
     if (mode === 'create') {
+      const parsedStartingStack = parseStrictInt(
+        startingStackInput,
+        INPUT_LIMITS.MIN_STARTING_STACK,
+        INPUT_LIMITS.MAX_STARTING_STACK
+      );
+      if (parsedStartingStack === null) {
+        setError(
+          `Starting stack must be a whole number between ${INPUT_LIMITS.MIN_STARTING_STACK} and ${INPUT_LIMITS.MAX_STARTING_STACK.toLocaleString()}.`
+        );
+        return;
+      }
+
+      const parsedTurnTimer = parseStrictInt(
+        turnTimerInput,
+        INPUT_LIMITS.MIN_TURN_TIMER_SECONDS,
+        INPUT_LIMITS.MAX_TURN_TIMER_SECONDS
+      );
+      if (parsedTurnTimer === null) {
+        setError(
+          `Turn timer must be a whole number between ${INPUT_LIMITS.MIN_TURN_TIMER_SECONDS} and ${INPUT_LIMITS.MAX_TURN_TIMER_SECONDS} seconds.`
+        );
+        return;
+      }
+
+      let parsedWinTarget = 0;
+      if (winningCountEnabled) {
+        const target = parseStrictInt(
+          winningCountInput,
+          INPUT_LIMITS.MIN_WINNING_COUNT_TARGET,
+          INPUT_LIMITS.MAX_WINNING_COUNT_TARGET
+        );
+        if (target === null) {
+          setError(
+            `Winning count target must be a whole number between ${INPUT_LIMITS.MIN_WINNING_COUNT_TARGET} and ${INPUT_LIMITS.MAX_WINNING_COUNT_TARGET}.`
+          );
+          return;
+        }
+        parsedWinTarget = target;
+      }
+
+      const safeBotCount = toSafeInt(
+        botCount,
+        0,
+        INPUT_LIMITS.MIN_BOT_COUNT,
+        INPUT_LIMITS.MAX_BOT_COUNT
+      );
+
+      setSubmitting(true);
       const firstLevel = blindLevels[0] ?? { smallBlind: 10, bigBlind: 20, durationMinutes: 0 };
       const res = await onCreateRoom(
         trimmedName,
@@ -133,25 +187,24 @@ export function LobbyPage({
         {
           smallBlind: firstLevel.smallBlind,
           bigBlind: firstLevel.bigBlind,
-          startingStack,
-          turnTimerSeconds,
+          startingStack: parsedStartingStack,
+          turnTimerSeconds: parsedTurnTimer,
           blindLevels,
           crowdPack,
           botChatPack,
-          winningCountTarget: winningCountEnabled
-            ? Math.max(1, Math.min(999, Math.floor(Number(winningCountTarget) || 25)))
-            : 0,
+          winningCountTarget: parsedWinTarget,
+          customRebuy,
         },
-        botCount
+        safeBotCount
       );
       if (!res.ok) setError(res.error ?? 'Failed to create table.');
     } else {
-      const code = roomCode.trim().toUpperCase();
+      const code = sanitizeRoomCode(roomCode);
       if (!code) {
-        setError('Please enter a table code.');
-        setSubmitting(false);
+        setError('Please enter a valid alphanumeric table code.');
         return;
       }
+      setSubmitting(true);
       const res = await onJoinRoom(code, trimmedName, avatarId);
       if (!res.ok) setError(res.error ?? 'Failed to join table.');
     }
@@ -251,9 +304,9 @@ export function LobbyPage({
               </label>
               <input
                 type="text"
-                maxLength={10}
+                maxLength={INPUT_LIMITS.MAX_ROOM_CODE_LENGTH}
                 value={roomCode}
-                onChange={(e) => setRoomCode(e.target.value.toUpperCase())}
+                onChange={(e) => setRoomCode(sanitizeRoomCode(e.target.value))}
                 placeholder="e.g. K7M9P2"
                 className="w-full rounded-xl border border-[#d4af63]/25 bg-[#100b08] px-3.5 py-2.5 text-sm font-mono uppercase tracking-[0.25em] text-[#f3d999] placeholder-[#6c5e4e] outline-none focus:border-[#e8c97e]"
               />
@@ -264,22 +317,24 @@ export function LobbyPage({
                 <label className="text-xs font-medium text-[#b5a38e]">
                   Starting Stack
                   <input
-                    type="number"
+                    type="text"
                     inputMode="numeric"
-                    min={20}
-                    value={startingStack}
-                    onChange={(e) => setStartingStack(Number(e.target.value))}
+                    pattern="[0-9]*"
+                    maxLength={8}
+                    value={startingStackInput}
+                    onChange={(e) => setStartingStackInput(sanitizeDigitsOnly(e.target.value, 8))}
                     className="no-spinner tabular-nums-club mt-1 w-full rounded-lg border border-[#d4af63]/20 bg-[#1a130e] px-2.5 py-1.5 text-sm font-semibold text-[#f3d999] outline-none focus:border-[#e8c97e]"
                   />
                 </label>
                 <label className="text-xs font-medium text-[#b5a38e]">
                   Turn Timer (s)
                   <input
-                    type="number"
+                    type="text"
                     inputMode="numeric"
-                    min={0}
-                    value={turnTimerSeconds}
-                    onChange={(e) => setTurnTimerSeconds(Number(e.target.value))}
+                    pattern="[0-9]*"
+                    maxLength={3}
+                    value={turnTimerInput}
+                    onChange={(e) => setTurnTimerInput(sanitizeDigitsOnly(e.target.value, 3))}
                     className="no-spinner tabular-nums-club mt-1 w-full rounded-lg border border-[#d4af63]/20 bg-[#1a130e] px-2.5 py-1.5 text-sm font-semibold text-[#f3d999] outline-none focus:border-[#e8c97e]"
                   />
                 </label>
@@ -287,7 +342,16 @@ export function LobbyPage({
                   Bot Players
                   <select
                     value={botCount}
-                    onChange={(e) => setBotCount(Number(e.target.value))}
+                    onChange={(e) =>
+                      setBotCount(
+                        toSafeInt(
+                          e.target.value,
+                          0,
+                          INPUT_LIMITS.MIN_BOT_COUNT,
+                          INPUT_LIMITS.MAX_BOT_COUNT
+                        )
+                      )
+                    }
                     className="mt-1 w-full rounded-lg border border-[#d4af63]/20 bg-[#1a130e] px-2.5 py-1.5 text-sm font-semibold text-[#f3d999] outline-none focus:border-[#e8c97e] cursor-pointer"
                   >
                     <option value={0}>0 (None)</option>
@@ -347,18 +411,33 @@ export function LobbyPage({
                   }`}
                 >
                   <input
-                    type="number"
+                    type="text"
                     inputMode="numeric"
-                    min={1}
-                    max={999}
+                    pattern="[0-9]*"
+                    maxLength={3}
                     disabled={!winningCountEnabled}
-                    value={winningCountTarget}
-                    onChange={(e) => setWinningCountTarget(Number(e.target.value))}
+                    value={winningCountInput}
+                    onChange={(e) => setWinningCountInput(sanitizeDigitsOnly(e.target.value, 3))}
                     aria-label="Target winning count"
                     className="no-spinner tabular-nums-club w-20 rounded-lg border border-[#d4af63]/25 bg-[#1a130e] px-2.5 py-1 text-center text-sm font-bold text-[#f3d999] outline-none focus:border-[#e8c97e] disabled:cursor-not-allowed"
                   />
                   <span className="text-xs font-medium text-[#a89882]">wins</span>
                 </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-3 rounded-lg border border-[#d4af63]/15 bg-[#19120d] px-3.5 py-2.5">
+                <label className="flex items-center gap-2.5 text-xs font-semibold text-[#e6d7bd] cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={customRebuy}
+                    onChange={(e) => setCustomRebuy(e.target.checked)}
+                    className="h-4 w-4 rounded border-[#d4af63]/40 bg-[#100b08] accent-[#d4af63] cursor-pointer"
+                  />
+                  <span>Custom rebuy</span>
+                </label>
+                <span className="text-[11px] text-[#a89882]">
+                  {customRebuy ? 'Players enter stack' : 'Auto stack'}
+                </span>
               </div>
 
               <div className="flex items-center justify-between rounded-lg border border-[#d4af63]/15 bg-[#19120d] px-3.5 py-2.5">

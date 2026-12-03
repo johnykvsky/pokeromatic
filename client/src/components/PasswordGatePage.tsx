@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Eye, EyeOff, KeyRound, Lock } from 'lucide-react';
+import { INPUT_LIMITS } from '@pokeromatic/shared';
 
 interface PasswordGatePageProps {
   inviteRoomCode: string | null;
@@ -88,6 +89,7 @@ export function PasswordGatePage({ inviteRoomCode, onAuthenticated }: PasswordGa
                 type={showPassword ? 'text' : 'password'}
                 autoFocus
                 autoComplete="current-password"
+                maxLength={INPUT_LIMITS.MAX_PASSWORD_LENGTH}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Enter the shared password"

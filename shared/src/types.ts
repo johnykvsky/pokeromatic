@@ -32,6 +32,7 @@ export interface TableSettings {
   crowdPack: string;        // folder name under ./messages/crowd (default: 'standard')
   botChatPack: string;      // folder name under ./messages/bot-chat (default: 'standard')
   winningCountTarget: number; // 0 = endless session; >= 1 = first player to hit target wins
+  customRebuy: boolean;     // default: false; when true, busted players can enter their own rebuy stack
 }
 
 export interface MessagePacksResponse {

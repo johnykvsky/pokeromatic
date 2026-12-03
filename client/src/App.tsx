@@ -1,5 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { BlindLevel } from '@pokeromatic/shared';
+import {
+  DEFAULT_BLIND_LEVELS,
+  INPUT_LIMITS,
+  parseStrictInt,
+  type BlindLevel,
+} from '@pokeromatic/shared';
 import { BlindLevelsPage } from './components/BlindLevelsPage';
 import { LobbyPage } from './components/LobbyPage';
 import { PasswordGatePage } from './components/PasswordGatePage';
@@ -13,7 +18,7 @@ function extractRoomCodeFromPath(): string | null {
   return match ? match[1].toUpperCase() : null;
 }
 
-const FALLBACK_LEVELS: BlindLevel[] = [
+const LEGACY_DEFAULT_LEVELS: BlindLevel[] = [
   { smallBlind: 10, bigBlind: 20, durationMinutes: 10 },
   { smallBlind: 20, bigBlind: 40, durationMinutes: 10 },
   { smallBlind: 40, bigBlind: 80, durationMinutes: 0 },
@@ -25,14 +30,27 @@ function isValidBlindLevels(value: unknown): value is BlindLevel[] {
   return (
     Array.isArray(value) &&
     value.length > 0 &&
-    value.every(
-      (item) =>
-        item &&
-        typeof item === 'object' &&
-        typeof (item as BlindLevel).smallBlind === 'number' &&
-        typeof (item as BlindLevel).bigBlind === 'number' &&
-        typeof (item as BlindLevel).durationMinutes === 'number'
-    )
+    value.length <= 10 &&
+    value.every((item) => {
+      if (!item || typeof item !== 'object') return false;
+      const lvl = item as Partial<BlindLevel>;
+      const sb = parseStrictInt(
+        lvl.smallBlind,
+        INPUT_LIMITS.MIN_SMALL_BLIND,
+        INPUT_LIMITS.MAX_BLIND
+      );
+      const bb = parseStrictInt(
+        lvl.bigBlind,
+        INPUT_LIMITS.MIN_BIG_BLIND,
+        INPUT_LIMITS.MAX_BLIND
+      );
+      const dur = parseStrictInt(
+        lvl.durationMinutes,
+        INPUT_LIMITS.MIN_LEVEL_DURATION_MINUTES,
+        INPUT_LIMITS.MAX_LEVEL_DURATION_MINUTES
+      );
+      return sb !== null && bb !== null && bb >= sb && dur !== null;
+    })
   );
 }
 
@@ -82,9 +100,13 @@ export function App() {
     leaveRoom,
   } = useTableState(initialRoomCode);
 
-  const [savedBlindLevels, setSavedBlindLevels] = useState<BlindLevel[]>(
-    () => loadLocalBlindLevels() ?? FALLBACK_LEVELS
-  );
+  const [savedBlindLevels, setSavedBlindLevels] = useState<BlindLevel[]>(() => {
+    const local = loadLocalBlindLevels();
+    if (!local || areSameBlindLevels(local, LEGACY_DEFAULT_LEVELS)) {
+      return DEFAULT_BLIND_LEVELS.map((l) => ({ ...l }));
+    }
+    return local;
+  });
   const [showBlindLevels, setShowBlindLevels] = useState(false);
 
   useEffect(() => {
@@ -158,12 +180,16 @@ export function App() {
       .then((data: { blindLevels?: BlindLevel[] } | null) => {
         if (!data || !isValidBlindLevels(data.blindLevels)) return;
         const localLevels = loadLocalBlindLevels();
+        const localIsDefault =
+          !localLevels ||
+          areSameBlindLevels(localLevels, DEFAULT_BLIND_LEVELS) ||
+          areSameBlindLevels(localLevels, LEGACY_DEFAULT_LEVELS);
         // On ephemeral hosts (like Render Free), restore custom browser-saved levels
         // if the server reset back to defaults after sleeping/redeploying.
         if (
           localLevels &&
-          !areSameBlindLevels(localLevels, FALLBACK_LEVELS) &&
-          areSameBlindLevels(data.blindLevels, FALLBACK_LEVELS)
+          !localIsDefault &&
+          areSameBlindLevels(data.blindLevels, DEFAULT_BLIND_LEVELS)
         ) {
           setSavedBlindLevels(localLevels);
           fetch('/api/blind-levels', {

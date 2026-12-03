@@ -1,5 +1,5 @@
 import { Plus, Trash2 } from 'lucide-react';
-import type { BlindLevel } from '@pokeromatic/shared';
+import { INPUT_LIMITS, sanitizeDigitsOnly, type BlindLevel } from '@pokeromatic/shared';
 
 interface BlindLevelsEditorProps {
   levels: BlindLevel[];
@@ -10,8 +10,8 @@ export function BlindLevelsEditor({ levels, onChange }: BlindLevelsEditorProps) 
   const addLevel = () => {
     if (levels.length >= 10) return;
     const last = levels[levels.length - 1] ?? { smallBlind: 10, bigBlind: 20, durationMinutes: 10 };
-    const nextSb = last.smallBlind * 2;
-    const nextBb = last.bigBlind * 2;
+    const nextSb = Math.min(INPUT_LIMITS.MAX_BLIND, Math.max(1, Math.trunc(last.smallBlind) * 2));
+    const nextBb = Math.min(INPUT_LIMITS.MAX_BLIND, Math.max(2, Math.trunc(last.bigBlind) * 2));
     onChange([
       ...levels.map((l, idx) =>
         idx === levels.length - 1 && l.durationMinutes === 0
@@ -61,34 +61,52 @@ export function BlindLevelsEditor({ levels, onChange }: BlindLevelsEditorProps) 
               <label className="flex flex-col text-[10px] uppercase tracking-wider text-[#9c8c77]">
                 SB
                 <input
-                  type="number"
+                  type="text"
                   inputMode="numeric"
-                  min={1}
-                  value={lvl.smallBlind}
-                  onChange={(e) => updateLevel(idx, { smallBlind: Number(e.target.value) })}
+                  pattern="[0-9]*"
+                  maxLength={8}
+                  value={lvl.smallBlind > 0 ? String(lvl.smallBlind) : ''}
+                  onChange={(e) => {
+                    const digits = sanitizeDigitsOnly(e.target.value, 8);
+                    updateLevel(idx, {
+                      smallBlind: digits === '' ? 0 : Number.parseInt(digits, 10),
+                    });
+                  }}
                   className="no-spinner tabular-nums-club mt-0.5 w-full rounded-md border border-[#d4af63]/20 bg-[#231912] px-2 py-1 text-sm font-semibold text-[#f4ecdc] outline-none focus:border-[#e8c97e]"
                 />
               </label>
               <label className="flex flex-col text-[10px] uppercase tracking-wider text-[#9c8c77]">
                 BB
                 <input
-                  type="number"
+                  type="text"
                   inputMode="numeric"
-                  min={2}
-                  value={lvl.bigBlind}
-                  onChange={(e) => updateLevel(idx, { bigBlind: Number(e.target.value) })}
+                  pattern="[0-9]*"
+                  maxLength={8}
+                  value={lvl.bigBlind > 0 ? String(lvl.bigBlind) : ''}
+                  onChange={(e) => {
+                    const digits = sanitizeDigitsOnly(e.target.value, 8);
+                    updateLevel(idx, {
+                      bigBlind: digits === '' ? 0 : Number.parseInt(digits, 10),
+                    });
+                  }}
                   className="no-spinner tabular-nums-club mt-0.5 w-full rounded-md border border-[#d4af63]/20 bg-[#231912] px-2 py-1 text-sm font-semibold text-[#f4ecdc] outline-none focus:border-[#e8c97e]"
                 />
               </label>
               <label className="flex flex-col text-[10px] uppercase tracking-wider text-[#9c8c77]">
                 {isLast ? 'Final' : 'Min'}
                 <input
-                  type="number"
+                  type="text"
                   inputMode="numeric"
-                  min={0}
+                  pattern="[0-9]*"
+                  maxLength={4}
                   disabled={isLast}
-                  value={isLast ? 0 : lvl.durationMinutes}
-                  onChange={(e) => updateLevel(idx, { durationMinutes: Number(e.target.value) })}
+                  value={isLast ? '0' : String(lvl.durationMinutes)}
+                  onChange={(e) => {
+                    const digits = sanitizeDigitsOnly(e.target.value, 4);
+                    updateLevel(idx, {
+                      durationMinutes: digits === '' ? 0 : Number.parseInt(digits, 10),
+                    });
+                  }}
                   className="no-spinner tabular-nums-club mt-0.5 w-full rounded-md border border-[#d4af63]/20 bg-[#231912] px-2 py-1 text-sm font-semibold text-[#f4ecdc] outline-none focus:border-[#e8c97e] disabled:opacity-35"
                 />
               </label>

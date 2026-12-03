@@ -1,13 +1,12 @@
 import { useState } from 'react';
 import { ArrowLeft, RotateCcw, Save } from 'lucide-react';
-import type { BlindLevel } from '@pokeromatic/shared';
+import {
+  DEFAULT_BLIND_LEVELS,
+  INPUT_LIMITS,
+  parseStrictInt,
+  type BlindLevel,
+} from '@pokeromatic/shared';
 import { BlindLevelsEditor } from './BlindLevelsEditor';
-
-const DEFAULT_LEVELS: BlindLevel[] = [
-  { smallBlind: 10, bigBlind: 20, durationMinutes: 10 },
-  { smallBlind: 20, bigBlind: 40, durationMinutes: 10 },
-  { smallBlind: 40, bigBlind: 80, durationMinutes: 0 },
-];
 
 interface BlindLevelsPageProps {
   initialLevels: BlindLevel[];
@@ -17,15 +16,60 @@ interface BlindLevelsPageProps {
 
 export function BlindLevelsPage({ initialLevels, onSave, onBack }: BlindLevelsPageProps) {
   const [levels, setLevels] = useState<BlindLevel[]>(
-    initialLevels.length > 0 ? initialLevels : DEFAULT_LEVELS
+    initialLevels.length > 0 ? initialLevels : DEFAULT_BLIND_LEVELS.map((l) => ({ ...l }))
   );
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const handleSave = async () => {
+    setError(null);
+    const cleanedLevels: BlindLevel[] = [];
+    for (let i = 0; i < levels.length; i++) {
+      const lvl = levels[i];
+      const isLast = i === levels.length - 1;
+      const sb = parseStrictInt(
+        lvl.smallBlind,
+        INPUT_LIMITS.MIN_SMALL_BLIND,
+        INPUT_LIMITS.MAX_BLIND
+      );
+      if (sb === null) {
+        setError(
+          `Level ${i + 1}: Small blind must be a whole number between ${INPUT_LIMITS.MIN_SMALL_BLIND} and ${INPUT_LIMITS.MAX_BLIND.toLocaleString()}.`
+        );
+        return;
+      }
+      const bb = parseStrictInt(
+        lvl.bigBlind,
+        INPUT_LIMITS.MIN_BIG_BLIND,
+        INPUT_LIMITS.MAX_BLIND
+      );
+      if (bb === null || bb < sb) {
+        setError(
+          `Level ${i + 1}: Big blind must be a whole number >= Small blind (min ${INPUT_LIMITS.MIN_BIG_BLIND}).`
+        );
+        return;
+      }
+      const duration = isLast
+        ? 0
+        : parseStrictInt(
+            lvl.durationMinutes,
+            INPUT_LIMITS.MIN_LEVEL_DURATION_MINUTES,
+            INPUT_LIMITS.MAX_LEVEL_DURATION_MINUTES
+          );
+      if (duration === null) {
+        setError(
+          `Level ${i + 1}: Duration must be a whole number between ${INPUT_LIMITS.MIN_LEVEL_DURATION_MINUTES} and ${INPUT_LIMITS.MAX_LEVEL_DURATION_MINUTES} minutes.`
+        );
+        return;
+      }
+      cleanedLevels.push({ smallBlind: sb, bigBlind: bb, durationMinutes: duration });
+    }
+
     setSaving(true);
     setSavedMsg(false);
-    await onSave(levels);
+    setLevels(cleanedLevels);
+    await onSave(cleanedLevels);
     setSaving(false);
     setSavedMsg(true);
     setTimeout(() => setSavedMsg(false), 2000);
@@ -50,7 +94,7 @@ export function BlindLevelsPage({ initialLevels, onSave, onBack }: BlindLevelsPa
           </h1>
           <button
             type="button"
-            onClick={() => setLevels(DEFAULT_LEVELS)}
+            onClick={() => setLevels(DEFAULT_BLIND_LEVELS.map((l) => ({ ...l })))}
             title="Reset to defaults"
             className="flex items-center gap-1 rounded-lg border border-[#d4af63]/25 bg-[#16100c] px-2.5 py-1.5 text-xs text-[#cbb99d] hover:border-[#d4af63]/60 hover:bg-[#221912] cursor-pointer"
           >
@@ -65,8 +109,20 @@ export function BlindLevelsPage({ initialLevels, onSave, onBack }: BlindLevelsPa
         </p>
 
         <div className="relative rounded-xl border border-[#d4af63]/20 bg-[#100b08]/85 p-4">
-          <BlindLevelsEditor levels={levels} onChange={setLevels} />
+          <BlindLevelsEditor
+            levels={levels}
+            onChange={(next) => {
+              setLevels(next);
+              setError(null);
+            }}
+          />
         </div>
+
+        {error && (
+          <div className="relative mt-3 rounded-lg border border-[#9e1c2b]/60 bg-[#3a1018]/80 px-3 py-2 text-xs text-[#f7c8ce]">
+            {error}
+          </div>
+        )}
 
         <div className="relative mt-5 flex items-center justify-end gap-3">
           {savedMsg && (
