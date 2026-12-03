@@ -12,6 +12,7 @@ import { registerSocketHandlers } from './rooms/socketHandlers.js';
 import { loadSavedBlindLevels, saveBlindLevels } from './rooms/blindLevelsStore.js';
 import { listBotChatPacks, listCrowdPacks } from './engine/crowdBot.js';
 import { UsageMonitor } from './usageMonitor.js';
+import { APP_VERSION } from './version.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -38,7 +39,7 @@ const io = new Server<ClientToServerEvents, ServerToClientEvents>(httpServer, {
 });
 
 app.get('/api/health', (_req, res) => {
-  res.json({ ok: true });
+  res.json({ ok: true, version: APP_VERSION });
 });
 
 app.get('/api/auth/status', authGate.handleStatus);
@@ -63,7 +64,10 @@ app.get('/api/message-packs', authGate.requireApiAuth, (_req, res) => {
 
 app.get('/api/stats', authGate.requireApiAuth, (_req, res) => {
   res.setHeader('Cache-Control', 'no-store');
-  res.json(usageMonitor.getSnapshot(roomManager.getRoomSummaries()));
+  res.json({
+    version: APP_VERSION,
+    ...usageMonitor.getSnapshot(roomManager.getRoomSummaries()),
+  });
 });
 
 io.use(authGate.socketAuthMiddleware);
@@ -94,7 +98,7 @@ if (fs.existsSync(clientIndexHtml)) {
 httpServer.listen(PORT, HOST, () => {
   const gateStatus = authGate.required ? 'enabled (APP_PASSWORD set)' : 'disabled';
   console.log(
-    `Pokeromatic server listening on http://${HOST}:${PORT} (password gate: ${gateStatus})`
+    `Pokeromatic v${APP_VERSION} server listening on http://${HOST}:${PORT} (password gate: ${gateStatus})`
   );
 });
 

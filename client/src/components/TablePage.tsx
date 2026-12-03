@@ -21,6 +21,7 @@ import { ChatPanel } from './ChatPanel';
 import { HostSettingsModal } from './HostSettingsModal';
 import { MatchWinnerOverlay } from './MatchWinnerOverlay';
 import { PokerTableView } from './PokerTableView';
+import { VersionBadge } from './VersionBadge';
 import { VoiceControls } from './VoiceControls';
 
 interface TablePageProps {
@@ -433,7 +434,7 @@ export function TablePage({
           )}
 
           {/* Main Felt Table */}
-          <main className="flex flex-1 min-h-0 items-center justify-center overflow-hidden px-1 py-0.5 sm:px-2 sm:py-1">
+          <main className="relative flex flex-1 min-h-0 items-center justify-center overflow-hidden px-1 py-0.5 sm:px-2 sm:py-1">
             <PokerTableView
               tableState={tableState}
               speakingPlayerIds={voice.speakingIds}
@@ -444,6 +445,7 @@ export function TablePage({
               onSetPeerVolume={voice.setPeerVolume}
               onSetPeerMuted={voice.setPeerMuted}
             />
+            <VersionBadge className="absolute bottom-1.5 right-2.5 z-10" />
           </main>
 
           {/* Bottom Leather Console */}

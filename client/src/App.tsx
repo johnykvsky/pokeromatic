@@ -4,6 +4,7 @@ import { BlindLevelsPage } from './components/BlindLevelsPage';
 import { LobbyPage } from './components/LobbyPage';
 import { PasswordGatePage } from './components/PasswordGatePage';
 import { TablePage } from './components/TablePage';
+import { VersionBadge } from './components/VersionBadge';
 import { useTableState } from './hooks/useTableState';
 import { socket } from './lib/socket';
 
@@ -233,84 +234,96 @@ export function App() {
     window.history.replaceState(null, '', '/');
   };
 
-  if (authStatus === 'loading') {
-    return (
-      <div className="lounge-bg flex min-h-dvh items-center justify-center p-4">
-        <div className="flex max-w-xs flex-col items-center gap-3 text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-full border border-[#e8c97e]/50 bg-[#18110c] text-2xl text-[#e8c97e] shadow-lg">
-            ♠
-          </div>
-          <p className="text-xs uppercase tracking-[0.2em] text-[#a89882]">
-            Opening Card Room...
-          </p>
-          {slowWakeUp && (
-            <p className="text-xs leading-relaxed text-[#8d7d69]">
-              Waking up the server — the first visit after idle can take 30–60 seconds.
+  const renderPage = () => {
+    if (authStatus === 'loading') {
+      return (
+        <div className="lounge-bg flex min-h-dvh items-center justify-center p-4">
+          <div className="flex max-w-xs flex-col items-center gap-3 text-center">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full border border-[#e8c97e]/50 bg-[#18110c] text-2xl text-[#e8c97e] shadow-lg">
+              ♠
+            </div>
+            <p className="text-xs uppercase tracking-[0.2em] text-[#a89882]">
+              Opening Card Room...
             </p>
-          )}
+            {slowWakeUp && (
+              <p className="text-xs leading-relaxed text-[#8d7d69]">
+                Waking up the server — the first visit after idle can take 30–60 seconds.
+              </p>
+            )}
+          </div>
         </div>
-      </div>
-    );
-  }
+      );
+    }
 
-  if (authStatus === 'locked') {
-    return (
-      <PasswordGatePage
-        inviteRoomCode={initialRoomCode}
-        onAuthenticated={() => setAuthStatus('authenticated')}
-      />
-    );
-  }
+    if (authStatus === 'locked') {
+      return (
+        <PasswordGatePage
+          inviteRoomCode={initialRoomCode}
+          onAuthenticated={() => setAuthStatus('authenticated')}
+        />
+      );
+    }
 
-  if (showBlindLevels) {
-    return (
-      <BlindLevelsPage
-        initialLevels={tableState ? tableState.settings.blindLevels : savedBlindLevels}
-        onSave={handleSaveBlindLevels}
-        onBack={() => setShowBlindLevels(false)}
-      />
-    );
-  }
+    if (showBlindLevels) {
+      return (
+        <BlindLevelsPage
+          initialLevels={tableState ? tableState.settings.blindLevels : savedBlindLevels}
+          onSave={handleSaveBlindLevels}
+          onBack={() => setShowBlindLevels(false)}
+        />
+      );
+    }
 
-  if (kickedReason) {
-    return (
-      <div className="lounge-bg flex min-h-screen flex-col items-center justify-center gap-4 p-4 text-center">
-        <div className="rounded-2xl border border-[#d4af63]/35 bg-[#18110c] p-6 max-w-sm shadow-2xl">
-          <h2 className="font-serif-club text-lg font-bold text-[#f3d999]">Removed from Table</h2>
-          <p className="mt-1.5 text-sm text-[#cbb99d]">{kickedReason}</p>
-          <button
-            type="button"
-            onClick={() => window.location.assign('/')}
-            className="btn-brass mt-4 rounded-xl px-5 py-2 text-sm font-extrabold uppercase tracking-wide cursor-pointer"
-          >
-            Return to Lobby
-          </button>
+    if (kickedReason) {
+      return (
+        <div className="lounge-bg flex min-h-screen flex-col items-center justify-center gap-4 p-4 text-center">
+          <div className="rounded-2xl border border-[#d4af63]/35 bg-[#18110c] p-6 max-w-sm shadow-2xl">
+            <h2 className="font-serif-club text-lg font-bold text-[#f3d999]">Removed from Table</h2>
+            <p className="mt-1.5 text-sm text-[#cbb99d]">{kickedReason}</p>
+            <button
+              type="button"
+              onClick={() => window.location.assign('/')}
+              className="btn-brass mt-4 rounded-xl px-5 py-2 text-sm font-extrabold uppercase tracking-wide cursor-pointer"
+            >
+              Return to Lobby
+            </button>
+          </div>
         </div>
-      </div>
-    );
-  }
+      );
+    }
 
-  if (!tableState) {
+    if (!tableState) {
+      return (
+        <LobbyPage
+          initialRoomCode={initialRoomCode}
+          isConnected={isConnected}
+          blindLevels={savedBlindLevels}
+          onOpenBlindLevels={() => setShowBlindLevels(true)}
+          onCreateRoom={handleCreate}
+          onJoinRoom={handleJoin}
+        />
+      );
+    }
+
     return (
-      <LobbyPage
-        initialRoomCode={initialRoomCode}
-        isConnected={isConnected}
-        blindLevels={savedBlindLevels}
+      <TablePage
+        tableState={tableState}
+        error={error}
+        onClearError={clearError}
+        onLeave={handleLeave}
         onOpenBlindLevels={() => setShowBlindLevels(true)}
-        onCreateRoom={handleCreate}
-        onJoinRoom={handleJoin}
       />
     );
-  }
+  };
+
+  const isTableView =
+    authStatus === 'authenticated' && !showBlindLevels && !kickedReason && Boolean(tableState);
 
   return (
-    <TablePage
-      tableState={tableState}
-      error={error}
-      onClearError={clearError}
-      onLeave={handleLeave}
-      onOpenBlindLevels={() => setShowBlindLevels(true)}
-    />
+    <>
+      {renderPage()}
+      {!isTableView && <VersionBadge className="fixed bottom-1.5 right-2.5 z-50" />}
+    </>
   );
 }
 
