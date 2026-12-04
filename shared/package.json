@@ -1,6 +1,6 @@
 {
-  "name": "@pokeromatic/shared",
-  "version": "0.0.3",
+  "name": "@pokerosan/shared",
+  "version": "0.0.5",
   "private": true,
   "type": "module",
   "main": "./dist/index.js",

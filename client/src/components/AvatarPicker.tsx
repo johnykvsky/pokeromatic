@@ -1,4 +1,4 @@
-import { AVATARS, getAvatarById } from '@pokeromatic/shared';
+import { AVATARS, getAvatarById } from '@pokerosan/shared';
 import { ClubAvatarArt } from './ClubAvatarArt';
 
 interface AvatarPickerProps {
@@ -10,8 +10,12 @@ export function AvatarPicker({ selectedId, onSelect }: AvatarPickerProps) {
   const selected = getAvatarById(selectedId);
 
   return (
-    <div className="space-y-2.5">
-      <div className="grid grid-cols-8 gap-2">
+    <div className="space-y-2">
+      <div className="flex items-center justify-between">
+        <span className="text-xs font-semibold text-[var(--text-secondary)]">Club Emblem</span>
+        <span className="text-xs font-semibold text-[var(--accent-text)]">{selected.label}</span>
+      </div>
+      <div className="grid grid-cols-4 sm:grid-cols-8 gap-2">
         {AVATARS.map((av) => {
           const active = av.id === selected.id;
           return (
@@ -20,19 +24,16 @@ export function AvatarPicker({ selectedId, onSelect }: AvatarPickerProps) {
               type="button"
               title={av.label}
               onClick={() => onSelect(av.id)}
-              className={`flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br ${av.bgClass} p-1 border transition-all cursor-pointer ${
+              className={`flex aspect-square w-full items-center justify-center rounded-full border p-1 transition-all cursor-pointer ${
                 active
-                  ? 'scale-110 border-[#f0d590] ring-2 ring-[#d4af63]/80 ring-offset-2 ring-offset-[#140e0b] shadow-lg shadow-[#d4af63]/20'
-                  : 'border-[#d4af63]/30 opacity-75 hover:opacity-100 hover:scale-105 hover:border-[#d4af63]/70'
+                  ? 'scale-105 border-[var(--accent)] bg-[var(--bg-surface)] ring-3 ring-[var(--accent-soft)] opacity-100'
+                  : 'border-[var(--border-subtle)] bg-[var(--avatar-bg)] opacity-85 hover:opacity-100 hover:-translate-y-0.5 hover:border-[var(--border-strong)]'
               }`}
             >
               <ClubAvatarArt id={av.id} />
             </button>
           );
         })}
-      </div>
-      <div className="text-xs text-[#b5a38e]">
-        Emblem: <span className="font-serif-club font-semibold text-[#e8c97e]">{selected.label}</span>
       </div>
     </div>
   );

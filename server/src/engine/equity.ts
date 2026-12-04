@@ -1,4 +1,4 @@
-import type { Card } from '@pokeromatic/shared';
+import type { Card } from '@pokerosan/shared';
 
 const RANK_INDEX: Record<string, number> = {
   '2': 0,

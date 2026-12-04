@@ -4,13 +4,14 @@ import {
   INPUT_LIMITS,
   parseStrictInt,
   type BlindLevel,
-} from '@pokeromatic/shared';
+} from '@pokerosan/shared';
 import { BlindLevelsPage } from './components/BlindLevelsPage';
 import { LobbyPage } from './components/LobbyPage';
 import { PasswordGatePage } from './components/PasswordGatePage';
 import { TablePage } from './components/TablePage';
 import { VersionBadge } from './components/VersionBadge';
 import { useTableState } from './hooks/useTableState';
+import { useTheme } from './hooks/useTheme';
 import { socket } from './lib/socket';
 
 function extractRoomCodeFromPath(): string | null {
@@ -24,7 +25,7 @@ const LEGACY_DEFAULT_LEVELS: BlindLevel[] = [
   { smallBlind: 40, bigBlind: 80, durationMinutes: 0 },
 ];
 
-const BLIND_LEVELS_STORAGE_KEY = 'pokeromatic_blind_levels_v1';
+const BLIND_LEVELS_STORAGE_KEY = 'pokerosan_blind_levels_v1';
 
 function isValidBlindLevels(value: unknown): value is BlindLevel[] {
   return (
@@ -86,6 +87,7 @@ function saveLocalBlindLevels(levels: BlindLevel[]): void {
 }
 
 export function App() {
+  useTheme();
   const initialRoomCode = useMemo(() => extractRoomCodeFromPath(), []);
   const [authStatus, setAuthStatus] = useState<'loading' | 'locked' | 'authenticated'>('loading');
   const [slowWakeUp, setSlowWakeUp] = useState(false);
@@ -263,16 +265,16 @@ export function App() {
   const renderPage = () => {
     if (authStatus === 'loading') {
       return (
-        <div className="lounge-bg flex min-h-dvh items-center justify-center p-4">
+        <div className="app-canvas flex min-h-dvh items-center justify-center p-4">
           <div className="flex max-w-xs flex-col items-center gap-3 text-center">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full border border-[#e8c97e]/50 bg-[#18110c] text-2xl text-[#e8c97e] shadow-lg">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[var(--accent-border)] bg-[var(--bg-surface)] text-2xl text-[var(--accent)] shadow-[var(--shadow-card)]">
               ♠
             </div>
-            <p className="text-xs uppercase tracking-[0.2em] text-[#a89882]">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--text-secondary)]">
               Opening Card Room...
             </p>
             {slowWakeUp && (
-              <p className="text-xs leading-relaxed text-[#8d7d69]">
+              <p className="text-xs leading-relaxed text-[var(--text-muted)]">
                 Waking up the server — the first visit after idle can take 30–60 seconds.
               </p>
             )}
@@ -302,14 +304,14 @@ export function App() {
 
     if (kickedReason) {
       return (
-        <div className="lounge-bg flex min-h-screen flex-col items-center justify-center gap-4 p-4 text-center">
-          <div className="rounded-2xl border border-[#d4af63]/35 bg-[#18110c] p-6 max-w-sm shadow-2xl">
-            <h2 className="font-serif-club text-lg font-bold text-[#f3d999]">Removed from Table</h2>
-            <p className="mt-1.5 text-sm text-[#cbb99d]">{kickedReason}</p>
+        <div className="app-canvas flex min-h-screen flex-col items-center justify-center gap-4 p-4 text-center">
+          <div className="w-full max-w-sm rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-[var(--shadow-card)]">
+            <h2 className="text-lg font-bold text-[var(--text-primary)]">Removed from Table</h2>
+            <p className="mt-1.5 text-sm text-[var(--text-secondary)]">{kickedReason}</p>
             <button
               type="button"
               onClick={() => window.location.assign('/')}
-              className="btn-brass mt-4 rounded-xl px-5 py-2 text-sm font-extrabold uppercase tracking-wide cursor-pointer"
+              className="btn-primary mt-5 rounded-xl px-5 py-2.5 text-sm font-bold transition cursor-pointer"
             >
               Return to Lobby
             </button>

@@ -21,7 +21,7 @@ import {
   type Street,
   type TableSettings,
   type ValidActionsInfo,
-} from '@pokeromatic/shared';
+} from '@pokerosan/shared';
 import { createShuffledDeck } from './deck.js';
 import { buildSidePots, sortWinnersClockwise } from './pots.js';
 import { describePlayerHand, determinePotWinners, solvePlayerHands } from './evaluator.js';
@@ -199,6 +199,12 @@ export class PokerTable {
 
   /** Tracks busted sessionTokens so leaving & re-sitting cannot bypass rebuy stack, -2 wins, and rebuy count */
   private bustedTokens = new Map<string, { wins: number; rebuys: number }>();
+
+  /** Number of bots the game initially started with, used to top up bots on restart */
+  private initialBotCount = 0;
+
+  /** Tracks bots busted out during a match so Restart can return them to their previous seats/names */
+  private eliminatedBots: { seatIndex: number; name: string; avatarId: string }[] = [];
 
   private deck: Card[] = [];
   private deckCursor = 0;
@@ -737,6 +743,9 @@ export class PokerTable {
           if (this.addBot(offset).ok) added += 1;
         }
       }
+      if (this.handNumber === 0) {
+        this.initialBotCount = this.seats.filter((s) => s !== null && s.isBot).length;
+      }
       return added;
     }
 
@@ -749,12 +758,18 @@ export class PokerTable {
           if (this.addBot((anchor + offset) % 10).ok) added += 1;
         }
       }
+      if (this.handNumber === 0) {
+        this.initialBotCount = this.seats.filter((s) => s !== null && s.isBot).length;
+      }
       return added;
     }
 
     for (let i = 0; i < requested; i++) {
       if (!this.addBot().ok) break;
       added += 1;
+    }
+    if (this.handNumber === 0) {
+      this.initialBotCount = this.seats.filter((s) => s !== null && s.isBot).length;
     }
     return added;
   }
@@ -927,6 +942,9 @@ export class PokerTable {
     if (this.getEligibleSeatsForHand().length < 2) {
       return { ok: false, error: 'Need at least 2 seated players with chips.' };
     }
+    if (this.handNumber === 0) {
+      this.initialBotCount = this.seats.filter((s) => s !== null && s.isBot).length;
+    }
     this.isPaused = false;
     this.cardBackTheme = pickRandomCardBackTheme();
     this.startLevelTimer();
@@ -992,6 +1010,73 @@ export class PokerTable {
       s.isDealer = false;
       s.isSmallBlind = false;
       s.isBigBlind = false;
+    }
+
+    // Restore bots up to the initial bot count (preferring eliminated bots' seats/names, then fresh bot profiles)
+    const previousEliminatedBots = [...this.eliminatedBots];
+    this.eliminatedBots = [];
+    const currentBotCount = this.seats.filter((s) => s !== null && s.isBot).length;
+    const botsNeeded = Math.max(0, this.initialBotCount - currentBotCount);
+
+    if (botsNeeded > 0) {
+      const usedNames = new Set(this.getOccupiedSeats().map((s) => s.name));
+      for (let i = 0; i < botsNeeded; i++) {
+        const prevBot = previousEliminatedBots[i];
+        const targetIdx =
+          prevBot && this.seats[prevBot.seatIndex] === null
+            ? prevBot.seatIndex
+            : this.pickSpacedSeatIndex();
+        if (targetIdx === -1) break;
+
+        let botName: string;
+        let avatarId: string;
+        if (prevBot) {
+          botName = prevBot.name;
+          avatarId = prevBot.avatarId;
+          if (usedNames.has(botName)) {
+            this.botCounter += 1;
+            botName = `${prevBot.name} ${this.botCounter}`;
+          }
+        } else {
+          const profile =
+            CLUB_BOT_PROFILES.find((p) => !usedNames.has(p.name)) ??
+            CLUB_BOT_PROFILES[this.botCounter % CLUB_BOT_PROFILES.length];
+          this.botCounter += 1;
+          botName = usedNames.has(profile.name)
+            ? `${profile.name} ${this.botCounter}`
+            : profile.name;
+          avatarId = profile.avatarId;
+        }
+        usedNames.add(botName);
+
+        this.seats[targetIdx] = {
+          seatIndex: targetIdx,
+          playerId: `bot-${randomUUID()}`,
+          sessionToken: `bot-token-${randomUUID()}`,
+          name: botName,
+          avatarId,
+          stack: this.settings.startingStack,
+          currentBet: 0,
+          totalHandBet: 0,
+          status: 'ACTIVE',
+          wins: 0,
+          rebuys: 0,
+          isConnected: true,
+          isHost: false,
+          isBot: true,
+          hasCards: false,
+          cardsRevealed: false,
+          holeCards: null,
+          hasActedThisStreet: false,
+          preAction: null,
+          lastActionText: null,
+          isDealer: false,
+          isSmallBlind: false,
+          isBigBlind: false,
+          isVoiceJoined: false,
+          isMuted: true,
+        };
+      }
     }
 
     this.addLog(
@@ -1206,6 +1291,11 @@ export class PokerTable {
     // Remove busted bots so they free up their seat instead of rebuying
     for (const s of this.seats) {
       if (s && s.isBot && s.stack === 0) {
+        this.eliminatedBots.push({
+          seatIndex: s.seatIndex,
+          name: s.name,
+          avatarId: s.avatarId,
+        });
         this.seats[s.seatIndex] = null;
         this.addLog('system', `${s.name} busted out and left the table.`);
       }
@@ -1224,6 +1314,10 @@ export class PokerTable {
     }
 
     this.handNumber += 1;
+    // If play resumes after an elimination win (e.g., via rebuy or new player), clear the old elimination banner
+    if (this.matchWinners.length > 0 && this.matchWinners[0].reason === 'elimination') {
+      this.matchWinners = [];
+    }
     this.callbacks.onHandStart?.({
       handNumber: this.handNumber,
       eligiblePlayers: eligible.length,
@@ -2068,26 +2162,59 @@ export class PokerTable {
   }
 
   private checkMatchWinners(): void {
+    if (this.matchWinners.length > 0) return;
+
     const target = this.settings.winningCountTarget;
-    if (!target || target <= 0 || this.matchWinners.length > 0) return;
+    if (target && target > 0) {
+      const reached = this.seats.filter(
+        (s): s is InternalSeat => s !== null && s.wins >= target
+      );
+      if (reached.length === 0) return;
 
-    const reached = this.seats.filter(
-      (s): s is InternalSeat => s !== null && s.wins >= target
+      const now = Date.now();
+      this.matchWinners = reached.map((s) => ({
+        playerId: s.playerId,
+        name: s.name,
+        avatarId: s.avatarId,
+        wins: s.wins,
+        rebuys: s.rebuys,
+        targetWins: target,
+        reason: 'winning_count',
+        stack: s.stack,
+        announcedAt: now,
+      }));
+      const names = this.matchWinners.map((w) => w.name).join(' & ');
+      this.addLog('win', `🏆 ${names} hit ${target} wins and claimed the WINNER badge! Play continues.`);
+      return;
+    }
+
+    // Normal game: declare table winner when only one player has chips left and at least one opponent busted
+    const seatsWithChips = this.seats.filter(
+      (s): s is InternalSeat => s !== null && s.stack > 0
     );
-    if (reached.length === 0) return;
-
-    const now = Date.now();
-    this.matchWinners = reached.map((s) => ({
-      playerId: s.playerId,
-      name: s.name,
-      avatarId: s.avatarId,
-      wins: s.wins,
-      rebuys: s.rebuys,
-      targetWins: target,
-      announcedAt: now,
-    }));
-    const names = this.matchWinners.map((w) => w.name).join(' & ');
-    this.addLog('win', `🏆 ${names} hit ${target} wins and claimed the WINNER badge! Play continues.`);
+    const bustedSeats = this.seats.filter(
+      (s): s is InternalSeat => s !== null && s.stack === 0
+    );
+    if (seatsWithChips.length === 1 && bustedSeats.length >= 1) {
+      const champ = seatsWithChips[0];
+      this.matchWinners = [
+        {
+          playerId: champ.playerId,
+          name: champ.name,
+          avatarId: champ.avatarId,
+          wins: champ.wins,
+          rebuys: champ.rebuys,
+          targetWins: 0,
+          reason: 'elimination',
+          stack: champ.stack,
+          announcedAt: Date.now(),
+        },
+      ];
+      this.addLog(
+        'win',
+        `🏆 ${champ.name} eliminated all opponents and won the table with ${champ.stack.toLocaleString()} chips!`
+      );
+    }
   }
 
   canSeatShowCards(seat: InternalSeat): boolean {

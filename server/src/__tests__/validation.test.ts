@@ -8,7 +8,7 @@ import {
   sanitizePlayerName,
   sanitizeRoomCode,
   toSafeInt,
-} from '@pokeromatic/shared';
+} from '@pokerosan/shared';
 import { sanitizeBlindLevels } from '../rooms/blindLevelsStore.js';
 
 describe('shared validation helpers', () => {

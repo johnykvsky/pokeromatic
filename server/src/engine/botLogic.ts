@@ -1,5 +1,5 @@
 import { randomInt } from 'node:crypto';
-import type { PlayerActionPayload, ValidActionsInfo } from '@pokeromatic/shared';
+import type { PlayerActionPayload, ValidActionsInfo } from '@pokerosan/shared';
 
 export interface BotProfile {
   name: string;

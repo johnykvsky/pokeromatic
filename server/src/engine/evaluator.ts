@@ -1,5 +1,5 @@
 import pokersolver from 'pokersolver';
-import type { Card } from '@pokeromatic/shared';
+import type { Card } from '@pokerosan/shared';
 
 const { Hand } = pokersolver;
 

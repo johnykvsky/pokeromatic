@@ -1,106 +1,327 @@
 @import "tailwindcss";
 
-@layer base {
-  body {
-    font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    background-color: #0c0806;
-    color: #f4ecdc;
-  }
+/* =========================================================================
+   THEME TOKENS — Light (Soft Sage Green) & Dark (Clean Slate)
+   ========================================================================= */
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --bg-canvas: #cfe0d6;
+  --bg-canvas-accent: radial-gradient(
+    ellipse 72% 58% at 50% 42%,
+    rgba(22, 102, 74, 0.11) 0%,
+    rgba(16, 74, 54, 0.03) 58%,
+    transparent 100%
+  );
+  --bg-surface: #f5faf7;
+  --bg-surface-subtle: #e3eee8;
+  --bg-surface-hover: #d7e6de;
+  --bg-surface-active: #c8dcd2;
+  --bg-input: #fbfdfc;
+  --bg-bar: rgba(235, 244, 239, 0.94);
+
+  --border-subtle: rgba(18, 46, 36, 0.09);
+  --border-default: rgba(18, 46, 36, 0.15);
+  --border-strong: rgba(18, 46, 36, 0.25);
+
+  --text-primary: #131e1a;
+  --text-secondary: #4a5e56;
+  --text-muted: #70857c;
+  --text-inverse: #ffffff;
+
+  /* Primary Brand Accent — Fresh Emerald */
+  --accent: #0f855f;
+  --accent-hover: #0c6f4f;
+  --accent-soft: rgba(15, 133, 95, 0.11);
+  --accent-border: rgba(15, 133, 95, 0.3);
+  --accent-text: #0b6b4c;
+
+  /* Warm Amber — Trophies, chips, goal pills */
+  --gold: #c2811a;
+  --gold-soft: #f5ecd6;
+  --gold-border: #d9be80;
+  --gold-text: #8f5b0b;
+
+  /* Semantic Action Colors (Solid Opaque) */
+  --danger: #c93848;
+  --danger-hover: #b22d3c;
+  --danger-soft: #fae3e6;
+  --danger-border: #e5a3ac;
+  --danger-text: #a82031;
+
+  --info: #2563c9;
+  --info-hover: #1d52ad;
+  --info-soft: #e0ecfc;
+  --info-border: #a3c3f5;
+  --info-text: #1b4fb0;
+
+  --success: #0f855f;
+  --success-hover: #0c6f4f;
+  --success-soft: #dff4eb;
+  --success-border: #9bd5bc;
+  --success-text: #0b6346;
+
+  /* Solid Opaque Action Status Pills */
+  --tag-check-bg: #dff4eb;
+  --tag-check-border: #9bd5bc;
+  --tag-check-text: #0b6346;
+  --tag-call-bg: #e0ecfc;
+  --tag-call-border: #a3c3f5;
+  --tag-call-text: #1b4fb0;
+  --tag-raise-bg: #faefd9;
+  --tag-raise-border: #e4c37d;
+  --tag-raise-text: #8c580b;
+  --tag-allin-bg: #fde2e5;
+  --tag-allin-border: #e59aa3;
+  --tag-allin-text: #a81d2d;
+  --tag-fold-bg: #dfe7e3;
+  --tag-fold-border: #bfcdc6;
+  --tag-fold-text: #566860;
+
+  /* Poker Table — Soft Sage Rail + Eucalyptus Felt */
+  --rail-outer: #b5cbbd;
+  --rail-inner: #eaf2ee;
+  --rail-border: rgba(18, 46, 36, 0.13);
+  --rail-shadow: 0 22px 52px rgba(15, 38, 30, 0.15), 0 4px 14px rgba(15, 38, 30, 0.07);
+  --felt-bg: radial-gradient(ellipse 68% 64% at 50% 46%, #237d60 0%, #1a634b 64%, #144f3c 100%);
+  --felt-line: rgba(255, 255, 255, 0.18);
+  --felt-slot-bg: rgba(10, 44, 33, 0.26);
+  --felt-slot-border: rgba(255, 255, 255, 0.24);
+  --felt-watermark: rgba(255, 255, 255, 0.075);
+
+  /* Seat Pods (Fully Opaque) */
+  --pod-bg: #f6faf8;
+  --pod-border: rgba(18, 46, 36, 0.14);
+  --pod-shadow: 0 6px 20px rgba(15, 38, 30, 0.11), 0 1px 3px rgba(15, 38, 30, 0.06);
+  --pod-active-ring: rgba(15, 133, 95, 0.25);
+  --pod-winner-bg: #eefaf4;
+  --pod-winner-border: #10946a;
+  --pod-match-winner-bg: #fcf4df;
+  --pod-match-winner-border: #c98b1e;
+  --pod-folded-bg: #d6e3dc;
+  --pod-folded-border: #b6c9bf;
+  --pod-empty-bg: rgba(248, 251, 249, 0.6);
+  --pod-empty-border: rgba(18, 46, 36, 0.2);
+
+  /* Playing Cards */
+  --card-bg: #ffffff;
+  --card-border: rgba(15, 23, 42, 0.14);
+  --card-folded-bg: #cfd8d3;
+  --card-folded-border: #a7b7af;
+  --card-shadow: 0 5px 14px rgba(15, 34, 27, 0.17), 0 1px 2px rgba(15, 34, 27, 0.09);
+
+  /* Avatar Medallions */
+  --avatar-bg: #ddeae3;
+  --avatar-ring: rgba(18, 46, 36, 0.12);
+
+  /* Chat Sidebar (Harmonized Soft Green) */
+  --chat-bg: #d9e8df;
+  --chat-composer-bg: #d1e2d8;
+  --chat-msg-bg: #eff6f2;
+  --chat-msg-mine-bg: #d1ecde;
+  --chat-msg-crowd-bg: #f5ecd6;
+  --chat-msg-crowd-border: #dcc285;
+
+  /* Elevation */
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 12px 32px rgba(15, 38, 30, 0.08);
+  --shadow-sm: 0 1px 2px rgba(15, 38, 30, 0.06);
+  --shadow-popover: 0 12px 30px rgba(15, 38, 30, 0.14);
 }
 
-.font-serif-club {
-  font-family: 'Playfair Display', Georgia, Cambria, "Times New Roman", serif;
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-canvas: #0e1116;
+  --bg-canvas-accent: radial-gradient(
+    ellipse 68% 54% at 50% 38%,
+    rgba(28, 128, 94, 0.085) 0%,
+    transparent 72%
+  );
+  --bg-surface: #161b22;
+  --bg-surface-subtle: #1c222b;
+  --bg-surface-hover: #222a35;
+  --bg-surface-active: #283240;
+  --bg-input: #11161c;
+  --bg-bar: rgba(22, 27, 34, 0.9);
+
+  --border-subtle: rgba(255, 255, 255, 0.07);
+  --border-default: rgba(255, 255, 255, 0.12);
+  --border-strong: rgba(255, 255, 255, 0.21);
+
+  --text-primary: #eef2f6;
+  --text-secondary: #9aa6b4;
+  --text-muted: #6c7886;
+  --text-inverse: #0d1218;
+
+  --accent: #1d966d;
+  --accent-hover: #23ab7d;
+  --accent-soft: rgba(34, 160, 118, 0.16);
+  --accent-border: rgba(52, 211, 153, 0.34);
+  --accent-text: #5eead4;
+
+  --gold: #e5b14c;
+  --gold-soft: #2e2412;
+  --gold-border: #6b5020;
+  --gold-text: #f6d27a;
+
+  --danger: #c53c4c;
+  --danger-hover: #d84b5b;
+  --danger-soft: #33171c;
+  --danger-border: #6e2833;
+  --danger-text: #fda4af;
+
+  --info: #2f70d8;
+  --info-hover: #4180e4;
+  --info-soft: #162a47;
+  --info-border: #2b5594;
+  --info-text: #93c5fd;
+
+  --success: #1d966d;
+  --success-hover: #23ab7d;
+  --success-soft: #133529;
+  --success-border: #226b50;
+  --success-text: #6ee7b7;
+
+  /* Solid Opaque Action Status Pills */
+  --tag-check-bg: #133529;
+  --tag-check-border: #226b50;
+  --tag-check-text: #7ee6be;
+  --tag-call-bg: #162a47;
+  --tag-call-border: #2b5594;
+  --tag-call-text: #9bc2fb;
+  --tag-raise-bg: #362914;
+  --tag-raise-border: #755723;
+  --tag-raise-text: #f6d27a;
+  --tag-allin-bg: #451821;
+  --tag-allin-border: #8a2c3d;
+  --tag-allin-text: #fda4af;
+  --tag-fold-bg: #1e242c;
+  --tag-fold-border: #303946;
+  --tag-fold-text: #8c98a8;
+
+  /* Poker Table — Matte Graphite Rail + Deep Pine Felt */
+  --rail-outer: #202731;
+  --rail-inner: #171d25;
+  --rail-border: rgba(255, 255, 255, 0.085);
+  --rail-shadow: 0 26px 64px rgba(0, 0, 0, 0.56), 0 6px 18px rgba(0, 0, 0, 0.32);
+  --felt-bg: radial-gradient(ellipse 68% 64% at 50% 46%, #175441 0%, #103e30 62%, #0b2d23 100%);
+  --felt-line: rgba(255, 255, 255, 0.11);
+  --felt-slot-bg: rgba(6, 22, 17, 0.34);
+  --felt-slot-border: rgba(255, 255, 255, 0.15);
+  --felt-watermark: rgba(255, 255, 255, 0.055);
+
+  /* Seat Pods (Fully Opaque) */
+  --pod-bg: #181e26;
+  --pod-border: rgba(255, 255, 255, 0.11);
+  --pod-shadow: 0 8px 22px rgba(0, 0, 0, 0.38);
+  --pod-active-ring: rgba(52, 211, 153, 0.25);
+  --pod-winner-bg: #132d24;
+  --pod-winner-border: #34d399;
+  --pod-match-winner-bg: #2e2411;
+  --pod-match-winner-border: #e5b14c;
+  --pod-folded-bg: #141920;
+  --pod-folded-border: #252c36;
+  --pod-empty-bg: rgba(255, 255, 255, 0.05);
+  --pod-empty-border: rgba(255, 255, 255, 0.14);
+
+  /* Playing Cards */
+  --card-bg: #fafaf9;
+  --card-border: rgba(255, 255, 255, 0.25);
+  --card-folded-bg: #c6cdd4;
+  --card-folded-border: #9aa4b0;
+  --card-shadow: 0 6px 16px rgba(0, 0, 0, 0.38);
+
+  --avatar-bg: #232b36;
+  --avatar-ring: rgba(255, 255, 255, 0.12);
+
+  /* Chat Sidebar */
+  --chat-bg: #151a21;
+  --chat-composer-bg: #151a21;
+  --chat-msg-bg: #1c222b;
+  --chat-msg-mine-bg: #143228;
+  --chat-msg-crowd-bg: #2b2314;
+  --chat-msg-crowd-border: #5e481f;
+
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.25), 0 16px 40px rgba(0, 0, 0, 0.34);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.22);
+  --shadow-popover: 0 14px 36px rgba(0, 0, 0, 0.45);
+}
+
+@layer base {
+  body {
+    font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    transition: background-color 180ms ease, color 180ms ease;
+  }
 }
 
 .tabular-nums-club {
   font-variant-numeric: tabular-nums;
 }
 
-/* Smoked walnut & warm overhead brass-lamp lounge atmosphere */
-.lounge-bg {
-  background-color: #0c0806;
-  background-image:
-    radial-gradient(ellipse 72% 58% at 50% 44%, rgba(212, 175, 99, 0.11) 0%, rgba(76, 44, 24, 0.16) 42%, rgba(12, 8, 6, 0.96) 100%),
-    repeating-linear-gradient(
-      45deg,
-      rgba(212, 175, 99, 0.015) 0px,
-      rgba(212, 175, 99, 0.015) 1px,
-      transparent 1px,
-      transparent 14px
-    ),
-    repeating-linear-gradient(
-      -45deg,
-      rgba(212, 175, 99, 0.015) 0px,
-      rgba(212, 175, 99, 0.015) 1px,
-      transparent 1px,
-      transparent 14px
-    );
+.font-mono-code {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
-/* Outer polished mahogany wood rim */
-.table-mahogany-rim {
-  background: linear-gradient(155deg, #522d1a 0%, #361c10 38%, #221109 70%, #3d2113 100%);
-  box-shadow:
-    0 34px 80px rgba(0, 0, 0, 0.88),
-    0 12px 30px rgba(0, 0, 0, 0.65),
-    inset 0 2px 3px rgba(242, 208, 138, 0.22),
-    inset 0 -3px 6px rgba(0, 0, 0, 0.75);
+/* Main App Canvas */
+.app-canvas {
+  background-color: var(--bg-canvas);
+  background-image: var(--bg-canvas-accent);
+  color: var(--text-primary);
 }
 
-/* Padded dark espresso leather armrest rail */
-.table-leather-rail {
-  background: radial-gradient(ellipse at 50% 35%, #2b1d16 0%, #1b120d 55%, #110b08 100%);
-  box-shadow:
-    inset 0 2px 4px rgba(255, 224, 176, 0.12),
-    inset 0 -4px 10px rgba(0, 0, 0, 0.85),
-    0 4px 12px rgba(0, 0, 0, 0.65);
+/* Airy Poker Table Surfaces */
+.table-rail-outer {
+  background: var(--rail-outer);
+  border: 1px solid var(--rail-border);
+  box-shadow: var(--rail-shadow);
 }
 
-/* Deep British Racing Green velvet baize */
+.table-rail-inner {
+  background: var(--rail-inner);
+  border: 1px solid var(--rail-border);
+}
+
 .poker-felt {
-  background-color: #093524;
-  background-image:
-    radial-gradient(ellipse 68% 62% at 50% 46%, rgba(26, 108, 76, 0.58) 0%, rgba(11, 61, 42, 0.88) 54%, rgba(5, 29, 20, 0.98) 100%),
-    radial-gradient(rgba(255, 245, 220, 0.03) 1px, transparent 0);
-  background-size: 100% 100%, 4px 4px;
-  box-shadow:
-    inset 0 0 70px rgba(0, 0, 0, 0.72),
-    inset 0 0 18px rgba(0, 0, 0, 0.6),
-    0 0 0 1.5px rgba(212, 175, 99, 0.35);
+  background: var(--felt-bg);
+  box-shadow: inset 0 0 38px rgba(0, 0, 0, 0.22);
 }
 
-/* Warm ivory linen playing card stock */
-.ivory-card-stock {
-  background: linear-gradient(155deg, #fcf8ef 0%, #f6efe0 65%, #ece2cc 100%);
-  box-shadow:
-    0 6px 16px rgba(0, 0, 0, 0.45),
-    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+/* Crisp Playing Card Stock */
+.card-stock {
+  background: var(--card-bg);
+  box-shadow: var(--card-shadow);
 }
 
-/* Burnished antique brass button */
-.btn-brass {
-  background: linear-gradient(180deg, #e7c87d 0%, #cca24c 55%, #a87f31 100%);
-  color: #181009;
-  box-shadow:
-    0 6px 18px rgba(0, 0, 0, 0.45),
-    inset 0 1px 0 rgba(255, 246, 214, 0.65);
-}
-.btn-brass:hover:not(:disabled) {
-  background: linear-gradient(180deg, #f0d590 0%, #d8ae58 55%, #b58b3a 100%);
+/* Solid Opaque Folded Playing Card Stock */
+.card-stock-folded {
+  background: var(--card-folded-bg);
+  box-shadow: var(--shadow-sm);
 }
 
-/* Burnished gold speaking halo */
-@keyframes pulseBrassRing {
+/* Primary Solid Accent Button */
+.btn-primary {
+  background-color: var(--accent);
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(15, 133, 95, 0.22);
+}
+.btn-primary:hover:not(:disabled) {
+  background-color: var(--accent-hover);
+}
+
+/* Speaking pulse halo */
+@keyframes pulseSpeakRing {
   0%, 100% {
-    box-shadow: 0 0 0 2px rgba(232, 201, 126, 0.9), 0 0 16px rgba(212, 175, 99, 0.65);
+    box-shadow: 0 0 0 2px var(--accent-soft), 0 0 0 0 rgba(15, 133, 95, 0.35);
   }
   50% {
-    box-shadow: 0 0 0 4px rgba(243, 217, 153, 1), 0 0 24px rgba(212, 175, 99, 0.92);
+    box-shadow: 0 0 0 3px var(--accent-soft), 0 0 0 6px rgba(15, 133, 95, 0);
   }
 }
 
 .speaking-ring {
-  animation: pulseBrassRing 1.1s ease-in-out infinite;
+  border-color: var(--accent) !important;
+  animation: pulseSpeakRing 1.3s ease-in-out infinite;
 }
 
 /* Remove number input spinner arrows */
@@ -115,34 +336,34 @@ input.no-spinner[type="number"] {
   appearance: textfield;
 }
 
-/* Custom antique brass range slider */
-input.brass-slider {
+/* Clean Flat Range Slider */
+input.clean-slider {
   -webkit-appearance: none;
   appearance: none;
-  height: 6px;
+  height: 4px;
   border-radius: 999px;
-  background: linear-gradient(90deg, #3b2a1b 0%, #5e4429 100%);
-  border: 1px solid rgba(212, 175, 99, 0.25);
+  background: var(--border-default);
+  outline: none;
 }
 
-input.brass-slider::-webkit-slider-thumb {
+input.clean-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  height: 18px;
-  width: 18px;
+  height: 15px;
+  width: 15px;
   border-radius: 999px;
-  background: radial-gradient(circle at 35% 30%, #f7e3ab 0%, #d4af63 55%, #99722c 100%);
-  border: 1.5px solid #24170c;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.65);
+  background: var(--accent);
+  border: 2px solid var(--bg-surface);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
   cursor: pointer;
 }
 
-input.brass-slider::-moz-range-thumb {
-  height: 18px;
-  width: 18px;
+input.clean-slider::-moz-range-thumb {
+  height: 15px;
+  width: 15px;
   border-radius: 999px;
-  background: radial-gradient(circle at 35% 30%, #f7e3ab 0%, #d4af63 55%, #99722c 100%);
-  border: 1.5px solid #24170c;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.65);
+  background: var(--accent);
+  border: 2px solid var(--bg-surface);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
   cursor: pointer;
 }

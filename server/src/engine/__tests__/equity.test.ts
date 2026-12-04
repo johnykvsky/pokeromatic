@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Card } from '@pokeromatic/shared';
+import type { Card } from '@pokerosan/shared';
 import { createShuffledDeck } from '../deck.js';
 import { determinePotWinners, solvePlayerHands } from '../evaluator.js';
 import { calculateAllInEquity, encodeCard, evaluate7Encoded } from '../equity.js';

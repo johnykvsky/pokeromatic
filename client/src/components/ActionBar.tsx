@@ -8,7 +8,7 @@ import {
   type ClientTableState,
   type PlayerActionPayload,
   type PreAction,
-} from '@pokeromatic/shared';
+} from '@pokerosan/shared';
 
 interface ActionBarProps {
   tableState: ClientTableState;
@@ -63,15 +63,15 @@ export function ActionBar({
     }
   }, [isBusted, defaultRebuyStack]);
 
-  const BAR_CLASS = 'flex min-h-[76px] sm:h-[104px] w-full flex-col items-center justify-center';
+  const BAR_CLASS = 'flex min-h-[76px] sm:h-[88px] w-full flex-col items-center justify-center';
 
   if (!mySeat) {
     return (
-      <div className={`${BAR_CLASS} text-sm text-[#a89882]`}>
+      <div className={`${BAR_CLASS} text-sm text-[var(--text-secondary)]`}>
         <div>
           Select any open{' '}
-          <span className="mx-1 font-semibold text-[#e8c97e]">+ Take Seat</span> plaque around the
-          table.
+          <span className="mx-1 font-bold text-[var(--accent-text)]">+ Take Seat</span> plaque
+          around the table.
         </div>
       </div>
     );
@@ -109,7 +109,7 @@ export function ActionBar({
             <button
               type="button"
               onClick={onShowCards}
-              className="flex items-center gap-2 rounded-xl border border-[#d4af63]/50 bg-[#251b12] px-5 py-2.5 text-sm font-bold text-[#f3d999] hover:border-[#e8c97e] hover:bg-[#332416] transition cursor-pointer"
+              className="flex items-center gap-2 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] px-5 py-2 text-sm font-bold text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] transition cursor-pointer"
             >
               <Eye className="h-4 w-4" />
               Show Cards
@@ -120,7 +120,7 @@ export function ActionBar({
               onSubmit={handleCustomRebuySubmit}
               className="flex flex-wrap items-center justify-center gap-2"
             >
-              <label className="flex items-center gap-2 rounded-xl border border-[#d4af63]/30 bg-[#18110c] px-3 py-1.5 text-xs font-semibold text-[#cbb99d]">
+              <label className="flex items-center gap-2 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--text-secondary)]">
                 <span>Stack</span>
                 <input
                   type="text"
@@ -139,13 +139,13 @@ export function ActionBar({
                     }
                   }}
                   aria-label="Custom rebuy stack"
-                  className="no-spinner tabular-nums-club w-24 sm:w-28 rounded-md border border-[#d4af63]/30 bg-[#231912] px-2 py-1 text-right text-sm font-extrabold text-[#f3d999] outline-none focus:border-[#e8c97e]"
+                  className="no-spinner tabular-nums-club w-24 sm:w-28 rounded-md border border-[var(--border-default)] bg-[var(--bg-input)] px-2 py-1 text-right text-sm font-extrabold text-[var(--text-primary)] outline-none focus:border-[var(--accent)]"
                 />
               </label>
               <button
                 type="submit"
                 disabled={parsedPreview === null}
-                className="btn-brass rounded-xl px-5 py-2.5 text-sm font-extrabold tracking-wide transition disabled:opacity-45 cursor-pointer"
+                className="btn-primary rounded-xl px-5 py-2 text-sm font-bold transition disabled:opacity-45 cursor-pointer"
               >
                 {parsedPreview !== null
                   ? `Rejoin with ${parsedPreview.toLocaleString()} chips (-2 🏆)`
@@ -156,13 +156,15 @@ export function ActionBar({
             <button
               type="button"
               onClick={() => onRebuy()}
-              className="btn-brass rounded-xl px-6 py-2.5 text-sm font-extrabold tracking-wide transition cursor-pointer"
+              className="btn-primary rounded-xl px-6 py-2 text-sm font-bold transition cursor-pointer"
             >
               Out of chips — Rejoin with {defaultRebuyStack.toLocaleString()} chips (-2 🏆)
             </button>
           )}
         </div>
-        {rebuyError && <p className="text-[11px] font-medium text-[#f7c8ce]">{rebuyError}</p>}
+        {rebuyError && (
+          <p className="text-[11px] font-semibold text-[var(--danger-text)]">{rebuyError}</p>
+        )}
       </div>
     );
   }
@@ -174,7 +176,7 @@ export function ActionBar({
         <button
           type="button"
           onClick={onShowCards}
-          className="btn-brass flex items-center gap-2 rounded-xl px-6 py-2.5 text-sm font-extrabold tracking-wide transition cursor-pointer"
+          className="btn-primary flex items-center gap-2 rounded-xl px-6 py-2 text-sm font-bold transition cursor-pointer"
         >
           <Eye className="h-4 w-4" />
           Show Cards
@@ -187,14 +189,14 @@ export function ActionBar({
   if (!mySeat.hasCards && mySeat.stack > 0 && street !== 'WAITING') {
     return (
       <div className={BAR_CLASS}>
-        <div className="rounded-full border border-[#d4af63]/25 bg-[#1a130e]/90 px-5 py-1.5 text-xs tracking-wide text-[#d6c7ae]">
+        <div className="rounded-full border border-[var(--border-default)] bg-[var(--bg-surface)] px-4 py-1.5 text-xs font-medium text-[var(--text-secondary)] shadow-[var(--shadow-sm)]">
           Seated — you&apos;ll be dealt into the next hand.
         </div>
       </div>
     );
   }
 
-  // State A: It's Your Turn
+  // State A: It's Your Turn (Solid opaque buttons — zero transparency)
   if (isMyTurn && validActions) {
     const clampedBet = Math.max(
       validActions.minBetTo,
@@ -211,41 +213,43 @@ export function ActionBar({
     };
 
     return (
-      <div className={`${BAR_CLASS} gap-1.5 sm:gap-2`}>
+      <div className={`${BAR_CLASS} gap-2`}>
         {validActions.canBetOrRaise && (
-          <div className="flex w-full flex-wrap items-center justify-center gap-1.5 sm:gap-2">
+          <div className="flex w-full flex-wrap items-center justify-center gap-1.5">
             {validActions.presets.map((preset) => (
               <button
                 key={preset.id}
                 type="button"
                 disabled={preset.disabled}
                 onClick={() => setIntegerBet(preset.amount)}
-                className={`tabular-nums-club rounded-lg border px-2 py-1 sm:px-3 text-[11px] sm:text-xs font-bold transition ${
+                className={`tabular-nums-club h-7 rounded-lg border px-2.5 text-[11.5px] font-semibold transition ${
                   preset.disabled
-                    ? 'border-[#d4af63]/10 bg-[#140f0c]/60 text-[#5c5043] cursor-not-allowed'
+                    ? 'border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] text-[var(--text-muted)] cursor-not-allowed'
                     : clampedBet === preset.amount
-                      ? 'border-[#e8c97e] bg-[#332412] text-[#f5dc99] shadow-sm cursor-pointer'
-                      : 'border-[#d4af63]/25 bg-[#1b140f] text-[#dfd1b8] hover:border-[#d4af63]/55 hover:bg-[#251b14] cursor-pointer'
+                      ? 'border-[var(--accent)] bg-[var(--accent)] text-white cursor-pointer'
+                      : 'border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)] cursor-pointer'
                 }`}
               >
                 {preset.label}
                 {!preset.disabled && (
-                  <span className="ml-1 sm:ml-1.5 text-[10px] sm:text-[11px] font-semibold opacity-75">
+                  <span className="ml-1 text-[10.5px] font-bold opacity-80">
                     {preset.amount.toLocaleString()}
                   </span>
                 )}
               </button>
             ))}
 
-            <div className="flex w-full sm:w-auto items-center gap-2 sm:gap-2.5 rounded-lg border border-[#d4af63]/25 bg-[#16100c] px-2.5 sm:px-3 py-1">
+            <div className="flex w-full sm:w-auto h-[30px] items-center gap-2.5 rounded-[9px] border border-[var(--border-default)] bg-[var(--bg-surface)] px-2.5">
               <input
                 type="range"
                 min={validActions.minBetTo}
                 max={validActions.maxBetTo}
                 step={1}
                 value={clampedBet}
-                onChange={(e) => setIntegerBet(Number.parseInt(e.target.value, 10) || validActions.minBetTo)}
-                className="brass-slider flex-1 sm:w-44"
+                onChange={(e) =>
+                  setIntegerBet(Number.parseInt(e.target.value, 10) || validActions.minBetTo)
+                }
+                className="clean-slider flex-1 sm:w-40"
               />
               <input
                 type="text"
@@ -261,18 +265,18 @@ export function ActionBar({
                   }
                 }}
                 onBlur={() => setIntegerBet(betAmount)}
-                className="no-spinner tabular-nums-club w-16 sm:w-20 rounded-md border border-[#d4af63]/30 bg-[#211811] px-2 py-0.5 text-right text-xs font-extrabold text-[#f3d999] outline-none focus:border-[#e8c97e]"
+                className="no-spinner tabular-nums-club w-16 border-l border-[var(--border-subtle)] bg-transparent pl-2 text-right text-xs font-extrabold text-[var(--text-primary)] outline-none"
               />
             </div>
           </div>
         )}
 
-        <div className="flex w-full sm:w-auto items-center justify-center gap-2 sm:gap-3">
+        <div className="flex w-full sm:w-auto items-center justify-center gap-2.5">
           {validActions.canCheck && !confirmFreeFold ? (
             <button
               type="button"
               onClick={() => setConfirmFreeFold(true)}
-              className="flex-1 sm:flex-none rounded-xl border border-[#8f2433]/50 bg-[#3a1219] px-3 sm:px-6 py-2.5 sm:py-2 text-xs sm:text-sm font-bold tracking-wide text-[#e5a8b0] hover:bg-[#4e1822] transition cursor-pointer"
+              className="flex-1 sm:flex-none h-[38px] sm:min-w-[118px] rounded-[10px] bg-[var(--danger)] px-4 sm:px-5 text-[13px] font-bold text-white shadow-sm hover:bg-[var(--danger-hover)] transition cursor-pointer"
             >
               Fold
             </button>
@@ -283,7 +287,7 @@ export function ActionBar({
                 setConfirmFreeFold(false);
                 onAction({ type: 'FOLD' });
               }}
-              className="flex-1 sm:flex-none rounded-xl border border-[#b53042]/60 bg-gradient-to-b from-[#7d1b29] to-[#59111c] px-3 sm:px-6 py-2.5 sm:py-2 text-xs sm:text-sm font-bold tracking-wide text-[#fdf2f4] shadow-lg hover:from-[#922031] hover:to-[#691522] transition cursor-pointer"
+              className="flex-1 sm:flex-none h-[38px] sm:min-w-[118px] rounded-[10px] bg-[var(--danger)] px-4 sm:px-5 text-[13px] font-bold text-white shadow-sm hover:bg-[var(--danger-hover)] transition cursor-pointer"
             >
               {confirmFreeFold ? 'Confirm Fold?' : 'Fold'}
             </button>
@@ -293,7 +297,7 @@ export function ActionBar({
             <button
               type="button"
               onClick={() => onAction({ type: 'CHECK' })}
-              className="flex-1 sm:flex-none rounded-xl border border-[#2f855a]/60 bg-gradient-to-b from-[#176144] to-[#0f4530] px-3 sm:px-7 py-2.5 sm:py-2 text-xs sm:text-sm font-bold tracking-wide text-[#ecfdf5] shadow-lg hover:from-[#1d7553] hover:to-[#13563c] transition cursor-pointer"
+              className="flex-1 sm:flex-none h-[38px] sm:min-w-[118px] rounded-[10px] bg-[var(--info)] px-4 sm:px-5 text-[13px] font-bold text-white shadow-sm hover:bg-[var(--info-hover)] transition cursor-pointer"
             >
               Check
             </button>
@@ -301,7 +305,7 @@ export function ActionBar({
             <button
               type="button"
               onClick={() => onAction({ type: 'CALL' })}
-              className="flex-1 sm:flex-none tabular-nums-club rounded-xl border border-[#3d6ba1]/60 bg-gradient-to-b from-[#1f426b] to-[#142c4a] px-3 sm:px-7 py-2.5 sm:py-2 text-xs sm:text-sm font-bold tracking-wide text-[#eff6ff] shadow-lg hover:from-[#265182] hover:to-[#19375c] transition cursor-pointer"
+              className="flex-1 sm:flex-none tabular-nums-club h-[38px] sm:min-w-[118px] rounded-[10px] bg-[var(--info)] px-4 sm:px-5 text-[13px] font-bold text-white shadow-sm hover:bg-[var(--info-hover)] transition cursor-pointer"
             >
               Call {validActions.callAmount.toLocaleString()}
             </button>
@@ -311,7 +315,7 @@ export function ActionBar({
             <button
               type="button"
               onClick={() => onAction({ type: 'BET_OR_RAISE', amount: clampedBet })}
-              className="btn-brass flex-1 sm:flex-none tabular-nums-club rounded-xl px-3 sm:px-7 py-2.5 sm:py-2 text-xs sm:text-sm font-extrabold tracking-wide transition cursor-pointer"
+              className="btn-primary flex-1 sm:flex-none tabular-nums-club h-[38px] sm:min-w-[118px] rounded-[10px] px-4 sm:px-5 text-[13px] font-bold transition cursor-pointer"
             >
               {validActions.isRaise ? 'Raise' : 'Bet'} {clampedBet.toLocaleString()}
             </button>
@@ -386,17 +390,17 @@ function PreActionButton({
     <button
       type="button"
       onClick={onClick}
-      className={`tabular-nums-club flex items-center gap-2.5 rounded-xl border px-4 py-2.5 text-sm font-semibold transition cursor-pointer ${
+      className={`tabular-nums-club flex items-center gap-2.5 rounded-xl border px-4 py-2 text-sm font-semibold transition cursor-pointer ${
         active
-          ? 'border-[#e8c97e] bg-[#2e2010] text-[#f5dc99] shadow-md'
-          : 'border-[#d4af63]/25 bg-[#18120e] text-[#cfc0a7] hover:border-[#d4af63]/50 hover:bg-[#221912]'
+          ? 'border-[var(--accent)] bg-[var(--accent)] text-white shadow-sm'
+          : 'border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)]'
       }`}
     >
       <span
         className={`flex h-4 w-4 items-center justify-center rounded border ${
           active
-            ? 'border-[#e8c97e] bg-[#d4af63] text-[#181009]'
-            : 'border-[#7c6a53] bg-[#100c09]'
+            ? 'border-white/70 bg-white text-[var(--accent)]'
+            : 'border-[var(--border-strong)] bg-[var(--bg-input)]'
         }`}
       >
         {active && <Check className="h-3 w-3 stroke-[3]" />}

@@ -11,8 +11,9 @@ import {
   type BlindLevel,
   type MessagePacksResponse,
   type TableSettings,
-} from '@pokeromatic/shared';
+} from '@pokerosan/shared';
 import { AvatarPicker } from './AvatarPicker';
+import { ThemeSwitcher } from './ThemeSwitcher';
 
 const RANDOM_ADJECTIVES = [
   'Lucky',
@@ -212,36 +213,39 @@ export function LobbyPage({
   };
 
   return (
-    <div className="lounge-bg flex min-h-dvh items-center justify-center p-3 sm:p-4">
-      <div className="relative w-full max-w-xl rounded-2xl border border-[#d4af63]/35 bg-gradient-to-b from-[#1b130e]/95 to-[#120c09]/95 p-4 sm:p-8 shadow-[0_28px_70px_rgba(0,0,0,0.85)]">
-        {/* Subtle Gold Inner Corner Frame */}
-        <div className="pointer-events-none absolute inset-2.5 rounded-xl border border-[#d4af63]/12" />
+    <div className="app-canvas flex min-h-dvh items-center justify-center px-3 py-5 sm:px-4 sm:py-8">
+      <div className="w-full max-w-[560px] rounded-[20px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-7 shadow-[var(--shadow-card)]">
+        {/* Header: Brand + In-App Theme Switcher */}
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--accent-border)] bg-[var(--accent-soft)] text-xl text-[var(--accent)]">
+              ♠
+            </div>
+            <div>
+              <h1 className="text-[19px] font-extrabold tracking-tight text-[var(--text-primary)] leading-tight">
+                Pokerosan
+              </h1>
+              <p className="mt-0.5 text-xs font-medium text-[var(--text-secondary)]">
+                10-Seat No-Limit Hold&apos;em · Live Voice
+              </p>
+            </div>
+          </div>
 
-        <div className="relative mb-6 flex items-center gap-3.5">
-          <div className="flex h-12 w-12 items-center justify-center rounded-full border border-[#e8c97e]/65 bg-gradient-to-br from-[#2a1d13] to-[#120b07] text-2xl text-[#e8c97e] shadow-lg">
-            ♠
-          </div>
-          <div>
-            <h1 className="font-serif-club text-2xl font-bold tracking-[0.12em] text-[#f3d999]">
-              POKEROMATIC
-            </h1>
-            <p className="text-xs tracking-wide text-[#a89882]">
-              Private Card Room • 10-Seat No-Limit Hold&apos;em • Live Voice
-            </p>
-          </div>
+          <ThemeSwitcher />
         </div>
 
-        <div className="relative mb-5 grid grid-cols-2 rounded-xl border border-[#d4af63]/20 bg-[#100b08] p-1">
+        {/* Host / Join Segmented Switch */}
+        <div className="mb-5 grid grid-cols-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] p-1">
           <button
             type="button"
             onClick={() => {
               setMode('create');
               setError(null);
             }}
-            className={`rounded-lg py-2 text-xs font-bold tracking-wider uppercase transition cursor-pointer ${
+            className={`rounded-lg py-2 text-[13px] font-semibold transition cursor-pointer ${
               mode === 'create'
-                ? 'btn-brass'
-                : 'text-[#9c8c77] hover:text-[#f4ecdc]'
+                ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-sm)]'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
             Host a Table
@@ -252,20 +256,21 @@ export function LobbyPage({
               setMode('join');
               setError(null);
             }}
-            className={`rounded-lg py-2 text-xs font-bold tracking-wider uppercase transition cursor-pointer ${
+            className={`rounded-lg py-2 text-[13px] font-semibold transition cursor-pointer ${
               mode === 'join'
-                ? 'btn-brass'
-                : 'text-[#9c8c77] hover:text-[#f4ecdc]'
+                ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-sm)]'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
             Join a Table
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="relative space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {/* Display Name */}
           <div>
-            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#cbb99d]">
-              Guest Name
+            <label className="mb-1.5 block text-xs font-semibold text-[var(--text-secondary)]">
+              Display Name
             </label>
             <div className="flex items-center gap-2">
               <input
@@ -273,8 +278,8 @@ export function LobbyPage({
                 maxLength={28}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Sir Jan Kochanowski"
-                className="w-full rounded-xl border border-[#d4af63]/25 bg-[#100b08] px-3.5 py-2.5 text-sm text-[#f4ecdc] placeholder-[#6c5e4e] outline-none focus:border-[#e8c97e]"
+                placeholder="e.g. Velvet Fox"
+                className="h-10 w-full rounded-[10px] border border-[var(--border-default)] bg-[var(--bg-input)] px-3 text-[13.5px] font-medium text-[var(--text-primary)] placeholder-[var(--text-muted)] outline-none transition focus:border-[var(--accent)] focus:ring-3 focus:ring-[var(--accent-soft)]"
               />
               <button
                 type="button"
@@ -283,24 +288,22 @@ export function LobbyPage({
                   setName(generateRandomName());
                   setAvatarId(pickRandomAvatarId());
                 }}
-                className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-xl border border-[#d4af63]/25 bg-[#1a130e] text-[#e8c97e] hover:border-[#e8c97e] hover:bg-[#251b12] transition cursor-pointer"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] border border-[var(--border-default)] bg-[var(--bg-surface-subtle)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)] transition cursor-pointer"
               >
                 <Dices className="h-4 w-4" />
               </button>
             </div>
           </div>
 
+          {/* Club Emblem */}
           <div>
-            <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-[#cbb99d]">
-              Select Club Emblem
-            </label>
             <AvatarPicker selectedId={avatarId} onSelect={setAvatarId} />
           </div>
 
           {mode === 'join' ? (
             <div>
-              <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#cbb99d]">
-                Invitation Code
+              <label className="mb-1.5 block text-xs font-semibold text-[var(--text-secondary)]">
+                Table Code
               </label>
               <input
                 type="text"
@@ -308,13 +311,13 @@ export function LobbyPage({
                 value={roomCode}
                 onChange={(e) => setRoomCode(sanitizeRoomCode(e.target.value))}
                 placeholder="e.g. K7M9P2"
-                className="w-full rounded-xl border border-[#d4af63]/25 bg-[#100b08] px-3.5 py-2.5 text-sm font-mono uppercase tracking-[0.25em] text-[#f3d999] placeholder-[#6c5e4e] outline-none focus:border-[#e8c97e]"
+                className="font-mono-code h-10 w-full rounded-[10px] border border-[var(--border-default)] bg-[var(--bg-input)] px-3 text-sm font-bold uppercase tracking-[0.2em] text-[var(--text-primary)] placeholder-[var(--text-muted)] outline-none transition focus:border-[var(--accent)] focus:ring-3 focus:ring-[var(--accent-soft)]"
               />
             </div>
           ) : (
-            <div className="space-y-3 rounded-xl border border-[#d4af63]/20 bg-[#100b08]/80 p-3 sm:p-3.5">
-              <div className="grid grid-cols-3 gap-2 sm:gap-3">
-                <label className="text-xs font-medium text-[#b5a38e]">
+            <div className="space-y-3 rounded-[14px] border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] p-3.5">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                <label className="text-[11.5px] font-semibold text-[var(--text-secondary)]">
                   Starting Stack
                   <input
                     type="text"
@@ -323,10 +326,10 @@ export function LobbyPage({
                     maxLength={8}
                     value={startingStackInput}
                     onChange={(e) => setStartingStackInput(sanitizeDigitsOnly(e.target.value, 8))}
-                    className="no-spinner tabular-nums-club mt-1 w-full rounded-lg border border-[#d4af63]/20 bg-[#1a130e] px-2.5 py-1.5 text-sm font-semibold text-[#f3d999] outline-none focus:border-[#e8c97e]"
+                    className="no-spinner tabular-nums-club mt-1 h-9 w-full rounded-[10px] border border-[var(--border-default)] bg-[var(--bg-input)] px-2.5 text-[13px] font-semibold text-[var(--text-primary)] outline-none transition focus:border-[var(--accent)] focus:ring-3 focus:ring-[var(--accent-soft)]"
                   />
                 </label>
-                <label className="text-xs font-medium text-[#b5a38e]">
+                <label className="text-[11.5px] font-semibold text-[var(--text-secondary)]">
                   Turn Timer (s)
                   <input
                     type="text"
@@ -335,10 +338,10 @@ export function LobbyPage({
                     maxLength={3}
                     value={turnTimerInput}
                     onChange={(e) => setTurnTimerInput(sanitizeDigitsOnly(e.target.value, 3))}
-                    className="no-spinner tabular-nums-club mt-1 w-full rounded-lg border border-[#d4af63]/20 bg-[#1a130e] px-2.5 py-1.5 text-sm font-semibold text-[#f3d999] outline-none focus:border-[#e8c97e]"
+                    className="no-spinner tabular-nums-club mt-1 h-9 w-full rounded-[10px] border border-[var(--border-default)] bg-[var(--bg-input)] px-2.5 text-[13px] font-semibold text-[var(--text-primary)] outline-none transition focus:border-[var(--accent)] focus:ring-3 focus:ring-[var(--accent-soft)]"
                   />
                 </label>
-                <label className="text-xs font-medium text-[#b5a38e]">
+                <label className="col-span-2 sm:col-span-1 text-[11.5px] font-semibold text-[var(--text-secondary)]">
                   Bot Players
                   <select
                     value={botCount}
@@ -352,7 +355,7 @@ export function LobbyPage({
                         )
                       )
                     }
-                    className="mt-1 w-full rounded-lg border border-[#d4af63]/20 bg-[#1a130e] px-2.5 py-1.5 text-sm font-semibold text-[#f3d999] outline-none focus:border-[#e8c97e] cursor-pointer"
+                    className="mt-1 h-9 w-full rounded-[10px] border border-[var(--border-default)] bg-[var(--bg-input)] px-2.5 text-[13px] font-semibold text-[var(--text-primary)] outline-none transition focus:border-[var(--accent)] cursor-pointer"
                   >
                     <option value={0}>0 (None)</option>
                     {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => (
@@ -364,13 +367,13 @@ export function LobbyPage({
                 </label>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
-                <label className="text-xs font-medium text-[#b5a38e]">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <label className="text-[11.5px] font-semibold text-[var(--text-secondary)]">
                   Crowd Messages
                   <select
                     value={crowdPack}
                     onChange={(e) => setCrowdPack(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-[#d4af63]/20 bg-[#1a130e] px-2.5 py-1.5 text-sm font-semibold text-[#f3d999] outline-none focus:border-[#e8c97e] cursor-pointer"
+                    className="mt-1 h-9 w-full rounded-[10px] border border-[var(--border-default)] bg-[var(--bg-input)] px-2.5 text-[13px] font-semibold text-[var(--text-primary)] outline-none transition focus:border-[var(--accent)] cursor-pointer"
                   >
                     {availablePacks.crowd.map((pack) => (
                       <option key={pack} value={pack}>
@@ -379,12 +382,12 @@ export function LobbyPage({
                     ))}
                   </select>
                 </label>
-                <label className="text-xs font-medium text-[#b5a38e]">
+                <label className="text-[11.5px] font-semibold text-[var(--text-secondary)]">
                   Bot Messages
                   <select
                     value={botChatPack}
                     onChange={(e) => setBotChatPack(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-[#d4af63]/20 bg-[#1a130e] px-2.5 py-1.5 text-sm font-semibold text-[#f3d999] outline-none focus:border-[#e8c97e] cursor-pointer"
+                    className="mt-1 h-9 w-full rounded-[10px] border border-[var(--border-default)] bg-[var(--bg-input)] px-2.5 text-[13px] font-semibold text-[var(--text-primary)] outline-none transition focus:border-[var(--accent)] cursor-pointer"
                   >
                     {availablePacks.botChat.map((pack) => (
                       <option key={pack} value={pack}>
@@ -395,74 +398,102 @@ export function LobbyPage({
                 </label>
               </div>
 
-              <div className="flex items-center justify-between gap-3 rounded-lg border border-[#d4af63]/15 bg-[#19120d] px-3.5 py-2.5">
-                <label className="flex items-center gap-2.5 text-xs font-semibold text-[#e6d7bd] cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={winningCountEnabled}
-                    onChange={(e) => setWinningCountEnabled(e.target.checked)}
-                    className="h-4 w-4 rounded border-[#d4af63]/40 bg-[#100b08] accent-[#d4af63] cursor-pointer"
-                  />
-                  <span>Winning count game</span>
-                </label>
-                <div
-                  className={`flex items-center gap-1.5 transition ${
-                    winningCountEnabled ? 'opacity-100' : 'opacity-45'
-                  }`}
-                >
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    maxLength={3}
-                    disabled={!winningCountEnabled}
-                    value={winningCountInput}
-                    onChange={(e) => setWinningCountInput(sanitizeDigitsOnly(e.target.value, 3))}
-                    aria-label="Target winning count"
-                    className="no-spinner tabular-nums-club w-20 rounded-lg border border-[#d4af63]/25 bg-[#1a130e] px-2.5 py-1 text-center text-sm font-bold text-[#f3d999] outline-none focus:border-[#e8c97e] disabled:cursor-not-allowed"
-                  />
-                  <span className="text-xs font-medium text-[#a89882]">wins</span>
+              {/* Clean Grouped Toggle List */}
+              <div className="divide-y divide-[var(--border-subtle)] overflow-hidden rounded-[11px] border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+                {/* Winning count game */}
+                <div className="flex items-center justify-between gap-3 px-3 py-2.5">
+                  <div>
+                    <div className="text-[12.5px] font-semibold text-[var(--text-primary)]">
+                      Winning count game
+                    </div>
+                    <div className="text-[11.5px] text-[var(--text-muted)]">
+                      First player to hit the target wins
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      maxLength={3}
+                      disabled={!winningCountEnabled}
+                      value={winningCountInput}
+                      onChange={(e) => setWinningCountInput(sanitizeDigitsOnly(e.target.value, 3))}
+                      aria-label="Target winning count"
+                      className="no-spinner tabular-nums-club h-7 w-14 rounded-lg border border-[var(--border-default)] bg-[var(--bg-input)] text-center text-xs font-bold text-[var(--text-primary)] outline-none focus:border-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-45"
+                    />
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={winningCountEnabled}
+                      aria-label="Enable winning count game"
+                      onClick={() => setWinningCountEnabled((v) => !v)}
+                      className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition cursor-pointer ${
+                        winningCountEnabled ? 'bg-[var(--accent)]' : 'bg-[var(--border-strong)]'
+                      }`}
+                    >
+                      <span
+                        className={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform ${
+                          winningCountEnabled ? 'translate-x-[18px]' : 'translate-x-0.5'
+                        }`}
+                      />
+                    </button>
+                  </div>
                 </div>
-              </div>
 
-              <div className="flex items-center justify-between gap-3 rounded-lg border border-[#d4af63]/15 bg-[#19120d] px-3.5 py-2.5">
-                <label className="flex items-center gap-2.5 text-xs font-semibold text-[#e6d7bd] cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={customRebuy}
-                    onChange={(e) => setCustomRebuy(e.target.checked)}
-                    className="h-4 w-4 rounded border-[#d4af63]/40 bg-[#100b08] accent-[#d4af63] cursor-pointer"
-                  />
-                  <span>Custom rebuy</span>
-                </label>
-                <span className="text-[11px] text-[#a89882]">
-                  {customRebuy ? 'Players enter stack' : 'Auto stack'}
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between rounded-lg border border-[#d4af63]/15 bg-[#19120d] px-3.5 py-2.5">
-                <div className="text-xs text-[#d6c7ae]">
-                  <span className="font-bold text-[#f4ecdc]">
-                    {blindLevels.length} Blind Level{blindLevels.length > 1 ? 's' : ''}
-                  </span>
-                  <span className="tabular-nums-club ml-2 text-[#a89882]">
-                    Opening: {blindLevels[0]?.smallBlind ?? 10}/{blindLevels[0]?.bigBlind ?? 20}
-                  </span>
+                {/* Custom rebuy */}
+                <div className="flex items-center justify-between gap-3 px-3 py-2.5">
+                  <div>
+                    <div className="text-[12.5px] font-semibold text-[var(--text-primary)]">
+                      Custom rebuy
+                    </div>
+                    <div className="text-[11.5px] text-[var(--text-muted)]">
+                      {customRebuy ? 'Players enter stack amount on rebuy' : 'Auto stack on rebuy'}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={customRebuy}
+                    aria-label="Enable custom rebuy"
+                    onClick={() => setCustomRebuy((v) => !v)}
+                    className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition cursor-pointer ${
+                      customRebuy ? 'bg-[var(--accent)]' : 'bg-[var(--border-strong)]'
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform ${
+                        customRebuy ? 'translate-x-[18px]' : 'translate-x-0.5'
+                      }`}
+                    />
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={onOpenBlindLevels}
-                  className="flex items-center gap-1.5 rounded-lg border border-[#d4af63]/35 bg-[#251b12] px-3 py-1.5 text-xs font-semibold text-[#e8c97e] hover:border-[#e8c97e] hover:bg-[#312317] transition cursor-pointer"
-                >
-                  <SlidersHorizontal className="h-3.5 w-3.5" />
-                  Configure
-                </button>
+
+                {/* Blind levels */}
+                <div className="flex items-center justify-between gap-3 px-3 py-2.5">
+                  <div>
+                    <div className="text-[12.5px] font-semibold text-[var(--text-primary)]">
+                      {blindLevels.length} Blind Level{blindLevels.length > 1 ? 's' : ''}
+                    </div>
+                    <div className="tabular-nums-club text-[11.5px] text-[var(--text-muted)]">
+                      Opening blinds {blindLevels[0]?.smallBlind ?? 10}/{blindLevels[0]?.bigBlind ?? 20}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={onOpenBlindLevels}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface-subtle)] px-2.5 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-surface-hover)] transition cursor-pointer"
+                  >
+                    <SlidersHorizontal className="h-3.5 w-3.5" />
+                    Configure
+                  </button>
+                </div>
               </div>
             </div>
           )}
 
           {error && (
-            <div className="rounded-lg border border-[#9e1c2b]/60 bg-[#3a1018]/80 px-3 py-2 text-xs text-[#f7c8ce]">
+            <div className="rounded-xl border border-[var(--danger-border)] bg-[var(--danger-soft)] px-3 py-2 text-xs font-medium text-[var(--danger-text)]">
               {error}
             </div>
           )}
@@ -470,7 +501,7 @@ export function LobbyPage({
           <button
             type="submit"
             disabled={!isConnected || submitting}
-            className="btn-brass w-full rounded-xl py-3 text-sm font-extrabold tracking-wider uppercase transition disabled:opacity-45 cursor-pointer"
+            className="btn-primary h-11 w-full rounded-xl text-sm font-bold tracking-[0.01em] transition disabled:opacity-45 cursor-pointer"
           >
             {!isConnected
               ? 'Connecting to card room...'

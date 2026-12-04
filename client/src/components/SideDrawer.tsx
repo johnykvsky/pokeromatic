@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Send, X } from 'lucide-react';
-import { INPUT_LIMITS, sanitizeChatText, type ActionLogEntry } from '@pokeromatic/shared';
+import { INPUT_LIMITS, sanitizeChatText, type ActionLogEntry } from '@pokerosan/shared';
 
 interface SideDrawerProps {
   open: boolean;
@@ -30,15 +30,13 @@ export function SideDrawer({ open, logs, onClose, onSendChat }: SideDrawerProps)
   };
 
   return (
-    <aside className="fixed right-0 top-0 z-40 flex h-full w-80 flex-col border-l border-[#d4af63]/25 bg-[#130d0a]/96 backdrop-blur-md shadow-2xl">
-      <div className="flex items-center justify-between border-b border-[#d4af63]/20 px-4 py-3.5">
-        <h2 className="font-serif-club text-base font-bold tracking-wide text-[#f0d590]">
-          Table Ledger & Chat
-        </h2>
+    <aside className="fixed right-0 top-0 z-40 flex h-full w-80 flex-col border-l border-[var(--border-default)] bg-[var(--chat-bg)] shadow-[var(--shadow-popover)]">
+      <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-4 py-3">
+        <h2 className="text-sm font-bold text-[var(--text-primary)]">Table Ledger &amp; Chat</h2>
         <button
           type="button"
           onClick={onClose}
-          className="rounded-lg p-1 text-[#a89882] hover:bg-[#d4af63]/15 hover:text-[#f4ecdc] cursor-pointer"
+          className="rounded-lg p-1 text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)] cursor-pointer"
         >
           <X className="h-4 w-4" />
         </button>
@@ -50,16 +48,18 @@ export function SideDrawer({ open, logs, onClose, onSendChat }: SideDrawerProps)
             key={entry.id}
             className={
               entry.type === 'win'
-                ? 'rounded-lg border border-[#d4af63]/30 bg-[#2b1e10]/70 px-2.5 py-1.5 text-[#f3d999] font-medium'
+                ? 'rounded-lg border border-[var(--accent-border)] bg-[var(--chat-msg-mine-bg)] px-2.5 py-1.5 font-semibold text-[var(--accent-text)]'
                 : entry.type === 'chat'
-                  ? 'rounded-lg bg-[#1d1510] px-2.5 py-1.5 text-[#f4ecdc]'
+                  ? 'rounded-lg bg-[var(--chat-msg-bg)] px-2.5 py-1.5 text-[var(--text-primary)]'
                   : entry.type === 'system'
-                    ? 'text-[#9a8b78] italic px-1'
-                    : 'text-[#d6c7ae] px-1'
+                    ? 'px-1 italic text-[var(--text-muted)]'
+                    : 'px-1 text-[var(--text-secondary)]'
             }
           >
             {entry.type === 'chat' && entry.senderName && (
-              <span className="mr-1.5 font-bold text-[#e8c97e]">{entry.senderName}:</span>
+              <span className="mr-1.5 font-bold text-[var(--accent-text)]">
+                {entry.senderName}:
+              </span>
             )}
             {entry.text}
           </div>
@@ -67,19 +67,19 @@ export function SideDrawer({ open, logs, onClose, onSendChat }: SideDrawerProps)
         <div ref={endRef} />
       </div>
 
-      <form onSubmit={submit} className="flex gap-2 border-t border-[#d4af63]/20 p-3">
+      <form
+        onSubmit={submit}
+        className="flex gap-2 border-t border-[var(--border-subtle)] bg-[var(--chat-composer-bg)] p-3"
+      >
         <input
           type="text"
           value={text}
           onChange={(e) => setText(e.target.value)}
           placeholder="Message the table..."
           maxLength={INPUT_LIMITS.MAX_CHAT_LENGTH}
-          className="flex-1 rounded-lg border border-[#d4af63]/25 bg-[#1a130e] px-3 py-1.5 text-xs text-[#f4ecdc] placeholder-[#7c6d5c] outline-none focus:border-[#e8c97e]"
+          className="flex-1 rounded-lg border border-[var(--border-default)] bg-[var(--bg-input)] px-3 py-1.5 text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] outline-none focus:border-[var(--accent)]"
         />
-        <button
-          type="submit"
-          className="btn-brass rounded-lg px-3 py-1.5 cursor-pointer"
-        >
+        <button type="submit" className="btn-primary rounded-lg px-3 py-1.5 cursor-pointer">
           <Send className="h-3.5 w-3.5" />
         </button>
       </form>

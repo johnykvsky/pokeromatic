@@ -1,5 +1,5 @@
 import { io, type Socket } from 'socket.io-client';
-import type { ClientToServerEvents, ServerToClientEvents } from '@pokeromatic/shared';
+import type { ClientToServerEvents, ServerToClientEvents } from '@pokerosan/shared';
 
 export type TypedClientSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 

@@ -10,7 +10,7 @@ import {
   toSafeInt,
   type ClientToServerEvents,
   type ServerToClientEvents,
-} from '@pokeromatic/shared';
+} from '@pokerosan/shared';
 import type { RoomInstance, RoomManager, RoomParticipant, TypedIO } from './RoomManager.js';
 import { getSocketIp, type UsageMonitor } from '../usageMonitor.js';
 

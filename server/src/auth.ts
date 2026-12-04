@@ -1,10 +1,10 @@
 import crypto from 'node:crypto';
 import type { Request, Response, NextFunction, RequestHandler } from 'express';
 import type { Socket } from 'socket.io';
-import { INPUT_LIMITS } from '@pokeromatic/shared';
+import { INPUT_LIMITS } from '@pokerosan/shared';
 import { getSocketIp, type AuthAuditEvent } from './usageMonitor.js';
 
-export const AUTH_COOKIE_NAME = 'pokeromatic_auth';
+export const AUTH_COOKIE_NAME = 'pokerosan_auth';
 export const AUTH_ERROR_CODE = 'AUTH_REQUIRED';
 
 const DEFAULT_COOKIE_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
@@ -63,7 +63,7 @@ export function createAuthGate(options: AuthGateOptions) {
 
   // Derive signing key from APP_PASSWORD so cookies survive container restarts/sleep
   // and immediately invalidate if APP_PASSWORD is changed.
-  const signingKey = required ? sha256(`pokeromatic-auth-v1:${password}`) : Buffer.alloc(0);
+  const signingKey = required ? sha256(`pokerosan-auth-v1:${password}`) : Buffer.alloc(0);
 
   const failedByIp = new Map<string, RateLimitEntry>();
 

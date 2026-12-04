@@ -12,7 +12,7 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import type { ClientTableState } from '@pokeromatic/shared';
+import type { ClientTableState } from '@pokerosan/shared';
 import { socket } from '../lib/socket';
 import { isSfxEnabled, setSfxEnabled } from '../lib/sounds';
 import { useVoiceChat } from '../hooks/useVoiceChat';
@@ -21,6 +21,7 @@ import { ChatPanel } from './ChatPanel';
 import { HostSettingsModal } from './HostSettingsModal';
 import { MatchWinnerOverlay } from './MatchWinnerOverlay';
 import { PokerTableView } from './PokerTableView';
+import { ThemeSwitcher } from './ThemeSwitcher';
 import { VersionBadge } from './VersionBadge';
 import { VoiceControls } from './VoiceControls';
 
@@ -54,8 +55,11 @@ export function TablePage({
   const [sfxOn, setSfxOn] = useState(isSfxEnabled());
   const [levelRemainingSec, setLevelRemainingSec] = useState<number | null>(null);
 
-  const matchWinnerKey = tableState.matchWinners.map((w) => w.playerId).join(',');
+  const matchWinnerKey = tableState.matchWinners
+    .map((w) => `${w.playerId}:${w.announcedAt}`)
+    .join(',');
   const matchWinnerAnnouncedAt = tableState.matchWinners[0]?.announcedAt ?? 0;
+  const matchWinnerReason = tableState.matchWinners[0]?.reason ?? 'winning_count';
 
   useEffect(() => {
     const isInitialMount = !mountedRef.current;
@@ -69,10 +73,13 @@ export function TablePage({
 
     if (seenWinnerKeyRef.current !== matchWinnerKey) {
       seenWinnerKeyRef.current = matchWinnerKey;
-      if (isInitialMount && matchWinnerAnnouncedAt > 0) {
+      if (
+        matchWinnerReason === 'winning_count' &&
+        isInitialMount &&
+        matchWinnerAnnouncedAt > 0
+      ) {
         const elapsed = Date.now() - matchWinnerAnnouncedAt;
         if (elapsed >= 5000) {
-          // Rejoined well after the 5-second announcement already finished
           return;
         }
         setWinnerBannerDurationMs(Math.max(1000, 5000 - Math.max(0, elapsed)));
@@ -81,7 +88,7 @@ export function TablePage({
       }
       setShowWinnerBanner(true);
     }
-  }, [matchWinnerKey, matchWinnerAnnouncedAt]);
+  }, [matchWinnerKey, matchWinnerAnnouncedAt, matchWinnerReason]);
 
   const dismissWinnerBanner = useCallback(() => {
     setShowWinnerBanner(false);
@@ -162,14 +169,16 @@ export function TablePage({
   };
 
   return (
-    <div className="lounge-bg flex h-dvh flex-col overflow-hidden text-[#f4ecdc]">
-      {/* Top Mahogany Club Bar */}
-      <header className="relative z-30 flex flex-nowrap sm:flex-wrap items-center justify-between gap-1.5 sm:gap-2 border-b border-[#d4af63]/20 bg-[#120c09]/90 px-2.5 py-1.5 sm:px-4 sm:py-2.5 backdrop-blur-md shadow-lg">
-        <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <span className="text-base sm:text-lg text-[#d4af63]">♠</span>
-            <span className="hidden sm:inline font-serif-club text-lg font-bold tracking-[0.14em] text-[#f0d590]">
-              POKEROMATIC
+    <div className="app-canvas flex h-dvh flex-col overflow-hidden text-[var(--text-primary)]">
+      {/* Slim Top Header */}
+      <header className="relative z-30 flex min-h-[50px] flex-nowrap sm:flex-wrap items-center justify-between gap-1.5 sm:gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-bar)] px-2.5 py-1.5 sm:px-3.5 backdrop-blur-md">
+        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+          <div className="flex items-center gap-1.5 shrink-0 pr-0.5">
+            <span className="flex h-6 w-6 items-center justify-center rounded-[7px] bg-[var(--accent-soft)] text-sm text-[var(--accent)]">
+              ♠
+            </span>
+            <span className="hidden sm:inline text-[14.5px] font-extrabold tracking-tight text-[var(--text-primary)]">
+              Pokerosan
             </span>
           </div>
 
@@ -177,67 +186,73 @@ export function TablePage({
             type="button"
             onClick={copyInvite}
             title="Copy invite link"
-            className="hidden sm:flex items-center gap-1.5 rounded-lg border border-[#d4af63]/25 bg-[#1b140e] px-2.5 py-1 text-xs font-mono tracking-wider text-[#e8dcc4] hover:border-[#d4af63]/60 hover:bg-[#241a12] transition cursor-pointer shrink-0"
+            className={`hidden sm:inline-flex h-8 items-center gap-1.5 rounded-[9px] border px-2.5 text-xs font-mono-code font-semibold tracking-wider transition cursor-pointer shrink-0 ${
+              copied
+                ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent-text)]'
+                : 'border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] text-[var(--text-secondary)] hover:border-[var(--border-default)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]'
+            }`}
           >
             {copied ? (
               <>
-                <Check className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-[#7cc49b]" />
-                <span className="text-[#9ae6b4]">Copied!</span>
+                <Check className="h-3.5 w-3.5" />
+                <span>Copied!</span>
               </>
             ) : (
               <>
-                <Copy className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-[#b59c72]" />
+                <Copy className="h-3.5 w-3.5" />
                 <span>{tableState.roomId}</span>
               </>
             )}
           </button>
 
-          {/* Engraved Brass Tournament Blind Clock */}
-          <div className="tabular-nums-club flex items-center gap-1.5 sm:gap-2.5 rounded-lg border border-[#d4af63]/35 bg-[#18110c]/95 px-2 sm:px-3.5 py-1 text-xs sm:text-sm shadow-inner shrink-0">
-            <span className="hidden sm:inline font-extrabold tracking-wide uppercase text-[#f0d590]">
+          {/* Compact Blind Clock */}
+          <div className="tabular-nums-club inline-flex h-8 items-center gap-1.5 sm:gap-2 rounded-[9px] border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] px-2 sm:px-2.5 text-xs text-[var(--text-secondary)] shrink-0">
+            <strong className="hidden sm:inline font-bold text-[var(--text-primary)]">
               Lv {currentLvlNum}/{totalLevels}
-            </span>
-            <span className="hidden sm:inline text-[#6e5a44]">|</span>
-            <span className="font-extrabold text-[#fff7e6]">
+            </strong>
+            <span className="hidden sm:inline text-[var(--border-strong)]">·</span>
+            <strong className="font-bold text-[var(--text-primary)]">
               {tableState.settings.smallBlind}/{tableState.settings.bigBlind}
-            </span>
+            </strong>
             {levelRemainingSec !== null && (
-              <span className="flex items-center gap-0.5 sm:gap-1 font-mono font-bold text-[#a7f3d0]">
-                <Clock className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-[#e8c97e]" />
+              <span className="inline-flex items-center gap-1 font-mono-code font-bold text-[var(--accent-text)]">
+                <Clock className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
                 {formatMmSs(levelRemainingSec)}
               </span>
             )}
             {nextLevel ? (
-              <span className="hidden md:inline text-xs text-[#cbb99d]">
-                Next:{' '}
-                <strong className="text-sm font-bold text-[#fff7e6]">
+              <span className="hidden md:inline text-xs text-[var(--text-secondary)]">
+                Next{' '}
+                <strong className="font-bold text-[var(--text-primary)]">
                   {nextLevel.smallBlind}/{nextLevel.bigBlind}
                 </strong>
               </span>
             ) : (
-              <span className="hidden md:inline text-xs font-semibold text-[#9a8b78]">Final Lv</span>
+              <span className="hidden md:inline text-xs font-semibold text-[var(--text-muted)]">
+                Final Lv
+              </span>
             )}
             {tableState.handNumber > 0 && (
-              <span className="hidden lg:inline text-xs font-medium text-[#9a8b78]">
-                • Hand #{tableState.handNumber}
+              <span className="hidden lg:inline text-xs text-[var(--text-muted)]">
+                · Hand #{tableState.handNumber}
               </span>
             )}
           </div>
 
-          {tableState.settings.winningCountTarget > 0 && (
+          {(tableState.settings.winningCountTarget > 0 || tableState.matchWinners.length > 0) && (
             <div
               title={
                 tableState.matchWinners.length > 0
-                  ? `Winner of first to ${tableState.settings.winningCountTarget} wins`
+                  ? tableState.matchWinners[0].reason === 'elimination'
+                    ? 'Eliminated all opponents to win the table'
+                    : `Winner of first to ${tableState.settings.winningCountTarget} wins`
                   : `First player to ${tableState.settings.winningCountTarget} wins claims the WINNER badge`
               }
-              className="hidden md:flex tabular-nums-club items-center gap-1.5 rounded-lg border border-[#e8c97e]/45 bg-[#241a0e]/95 px-2.5 py-1 text-xs font-extrabold text-[#f7df9c] shadow-inner shrink-0"
+              className="hidden md:inline-flex h-8 tabular-nums-club items-center gap-1.5 rounded-[9px] border border-[var(--gold-border)] bg-[var(--gold-soft)] px-2.5 text-xs font-bold text-[var(--gold-text)] shrink-0"
             >
-              <Trophy className="h-3.5 w-3.5 text-[#e8c97e]" />
+              <Trophy className="h-3.5 w-3.5" />
               {tableState.matchWinners.length > 0 ? (
-                <span>
-                  Winner: {tableState.matchWinners.map((w) => w.name).join(' & ')}
-                </span>
+                <span>Winner: {tableState.matchWinners.map((w) => w.name).join(' & ')}</span>
               ) : (
                 <span>First to {tableState.settings.winningCountTarget}</span>
               )}
@@ -245,7 +260,7 @@ export function TablePage({
           )}
         </div>
 
-        <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
           <VoiceControls
             isHttpsSupported={voice.isHttpsSupported}
             isVoiceJoined={voice.isVoiceJoined}
@@ -265,20 +280,26 @@ export function TablePage({
             type="button"
             onClick={toggleSfx}
             title={sfxOn ? 'Mute sound effects' : 'Unmute sound effects'}
-            className="hidden sm:inline-flex rounded-lg border border-[#d4af63]/20 bg-[#1b140e] p-1.5 text-[#d6c7ae] hover:border-[#d4af63]/50 hover:bg-[#241a12] cursor-pointer"
+            className="hidden sm:inline-flex h-8 w-8 items-center justify-center rounded-[9px] border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] text-[var(--text-secondary)] hover:border-[var(--border-default)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)] transition cursor-pointer"
           >
-            {sfxOn ? <Volume2 className="h-4 w-4 text-[#e8c97e]" /> : <VolumeX className="h-4 w-4 text-[#706253]" />}
+            {sfxOn ? (
+              <Volume2 className="h-4 w-4 text-[var(--text-primary)]" />
+            ) : (
+              <VolumeX className="h-4 w-4 text-[var(--text-muted)]" />
+            )}
           </button>
+
+          <ThemeSwitcher compact className="hidden sm:inline-flex" />
 
           {mySeat && (
             <button
               type="button"
               onClick={handleSitOutClick}
               title={isSittingOut ? "I'm Back" : 'Sit Out'}
-              className={`hidden sm:flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
+              className={`hidden sm:inline-flex h-8 items-center gap-1.5 rounded-[9px] border px-2.5 text-xs font-semibold transition cursor-pointer ${
                 isSittingOut
-                  ? 'border-[#e8c97e] bg-[#332412] text-[#f5dc99]'
-                  : 'border-[#d4af63]/20 bg-[#1b140e] text-[#d6c7ae] hover:border-[#d4af63]/50 hover:bg-[#241a12]'
+                  ? 'border-[var(--gold-border)] bg-[var(--gold-soft)] text-[var(--gold-text)]'
+                  : 'border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] text-[var(--text-secondary)] hover:border-[var(--border-default)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]'
               }`}
             >
               <Coffee className="h-3.5 w-3.5" />
@@ -291,7 +312,7 @@ export function TablePage({
               type="button"
               onClick={() => setHostModalOpen(true)}
               title="Host Table Controls"
-              className="flex items-center gap-1.5 rounded-lg border border-[#d4af63]/25 bg-[#1b140e] px-2 sm:px-2.5 py-1.5 text-xs font-semibold text-[#e8c97e] hover:border-[#d4af63]/60 hover:bg-[#241a12] cursor-pointer"
+              className="inline-flex h-8 items-center gap-1.5 rounded-[9px] border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] px-2 sm:px-2.5 text-xs font-semibold text-[var(--text-secondary)] hover:border-[var(--border-default)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)] transition cursor-pointer"
             >
               <Settings className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Host</span>
@@ -305,16 +326,16 @@ export function TablePage({
               setChatOpen((v) => !v);
             }}
             title="Toggle Chat"
-            className={`relative flex items-center gap-1.5 rounded-lg border px-2 sm:px-2.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
+            className={`relative inline-flex h-8 items-center gap-1.5 rounded-[9px] border px-2 sm:px-2.5 text-xs font-semibold transition cursor-pointer ${
               chatOpen
-                ? 'border-[#e8c97e]/60 bg-[#2a1f12] text-[#f3d999]'
-                : 'border-[#d4af63]/20 bg-[#1b140e] text-[#d6c7ae] hover:border-[#d4af63]/50 hover:bg-[#241a12]'
+                ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent-text)]'
+                : 'border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] text-[var(--text-secondary)] hover:border-[var(--border-default)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]'
             }`}
           >
             <MessageSquare className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">Chat</span>
             {unreadChatCount > 0 && (
-              <span className="absolute -top-1.5 -right-1.5 sm:static flex h-4 min-w-4 items-center justify-center rounded-full bg-[#d4af63] px-1 text-[10px] font-extrabold leading-none text-[#181009] shadow">
+              <span className="absolute -top-1.5 -right-1.5 sm:static flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--accent)] px-1 text-[10px] font-bold leading-none text-white">
                 {unreadChatCount > 99 ? '99+' : unreadChatCount}
               </span>
             )}
@@ -324,22 +345,22 @@ export function TablePage({
             type="button"
             onClick={handleLeaveClick}
             title="Leave table"
-            className="hidden sm:inline-flex rounded-lg border border-[#d4af63]/20 bg-[#1b140e] p-1.5 text-[#a89882] hover:border-[#8f2433]/60 hover:bg-[#3a1219] hover:text-[#f5b4bc] cursor-pointer"
+            className="hidden sm:inline-flex h-8 w-8 items-center justify-center rounded-[9px] border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] text-[var(--text-secondary)] hover:border-[var(--danger-border)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger-text)] transition cursor-pointer"
           >
             <LogOut className="h-4 w-4" />
           </button>
 
-          {/* Mobile Menu Button (folds Sound, Sit Out, Leave cleanly into a dropdown) */}
+          {/* Mobile Menu */}
           <div className="relative sm:hidden">
             <button
               type="button"
               onClick={() => setMobileMenuOpen((v) => !v)}
               title="Menu"
               aria-label="Table menu"
-              className={`flex items-center justify-center rounded-lg border p-1.5 transition cursor-pointer ${
+              className={`flex h-8 w-8 items-center justify-center rounded-[9px] border transition cursor-pointer ${
                 mobileMenuOpen
-                  ? 'border-[#e8c97e]/60 bg-[#2a1f12] text-[#f3d999]'
-                  : 'border-[#d4af63]/20 bg-[#1b140e] text-[#d6c7ae]'
+                  ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent-text)]'
+                  : 'border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] text-[var(--text-secondary)]'
               }`}
             >
               <Menu className="h-4 w-4" />
@@ -347,26 +368,29 @@ export function TablePage({
 
             {mobileMenuOpen && (
               <>
-                <div
-                  className="fixed inset-0 z-40"
-                  onClick={() => setMobileMenuOpen(false)}
-                />
-                <div className="absolute right-0 top-full z-50 mt-1.5 w-48 overflow-hidden rounded-xl border border-[#d4af63]/35 bg-[#18110c]/98 p-1.5 shadow-2xl backdrop-blur-md">
+                <div className="fixed inset-0 z-40" onClick={() => setMobileMenuOpen(false)} />
+                <div className="absolute right-0 top-full z-50 mt-1.5 w-52 overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-1.5 shadow-[var(--shadow-popover)]">
+                  <div className="flex items-center justify-between px-2.5 py-1.5">
+                    <span className="text-[11px] font-semibold text-[var(--text-muted)]">Theme</span>
+                    <ThemeSwitcher compact />
+                  </div>
+                  <div className="my-1 border-t border-[var(--border-subtle)]" />
+
                   <button
                     type="button"
                     onClick={copyInvite}
-                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-semibold text-[#e8dcc4] hover:bg-[#2a1f12] transition cursor-pointer"
+                    className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] transition cursor-pointer"
                   >
                     {copied ? (
                       <>
-                        <Check className="h-4 w-4 text-[#7cc49b]" />
-                        <span className="text-[#9ae6b4]">Invite Copied!</span>
+                        <Check className="h-4 w-4 text-[var(--accent)]" />
+                        <span className="text-[var(--accent-text)]">Invite Copied!</span>
                       </>
                     ) : (
                       <>
-                        <Copy className="h-4 w-4 text-[#e8c97e]" />
+                        <Copy className="h-4 w-4 text-[var(--text-secondary)]" />
                         <span>
-                          Copy Invite <span className="font-mono text-[#f3d999]">({tableState.roomId})</span>
+                          Copy Invite <span className="font-mono-code">({tableState.roomId})</span>
                         </span>
                       </>
                     )}
@@ -378,12 +402,12 @@ export function TablePage({
                       toggleSfx();
                       setMobileMenuOpen(false);
                     }}
-                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-semibold text-[#e8dcc4] hover:bg-[#2a1f12] transition cursor-pointer"
+                    className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] transition cursor-pointer"
                   >
                     {sfxOn ? (
-                      <Volume2 className="h-4 w-4 text-[#e8c97e]" />
+                      <Volume2 className="h-4 w-4 text-[var(--text-secondary)]" />
                     ) : (
-                      <VolumeX className="h-4 w-4 text-[#706253]" />
+                      <VolumeX className="h-4 w-4 text-[var(--text-muted)]" />
                     )}
                     <span>{sfxOn ? 'Mute Sounds' : 'Unmute Sounds'}</span>
                   </button>
@@ -392,23 +416,19 @@ export function TablePage({
                     <button
                       type="button"
                       onClick={handleSitOutClick}
-                      className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-semibold transition cursor-pointer ${
-                        isSittingOut
-                          ? 'text-[#f5dc99] hover:bg-[#2a1f12]'
-                          : 'text-[#e8dcc4] hover:bg-[#2a1f12]'
-                      }`}
+                      className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] transition cursor-pointer"
                     >
-                      <Coffee className="h-4 w-4 text-[#e8c97e]" />
+                      <Coffee className="h-4 w-4 text-[var(--text-secondary)]" />
                       <span>{isSittingOut ? "I'm Back" : 'Sit Out'}</span>
                     </button>
                   )}
 
-                  <div className="my-1 border-t border-[#d4af63]/15" />
+                  <div className="my-1 border-t border-[var(--border-subtle)]" />
 
                   <button
                     type="button"
                     onClick={handleLeaveClick}
-                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-semibold text-[#f5b4bc] hover:bg-[#3a1219] transition cursor-pointer"
+                    className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-semibold text-[var(--danger-text)] hover:bg-[var(--danger-soft)] transition cursor-pointer"
                   >
                     <LogOut className="h-4 w-4" />
                     <span>Leave Table</span>
@@ -423,11 +443,10 @@ export function TablePage({
       {/* Main Area: Table + ActionBar on Left, Docked Chat Panel on Right */}
       <div className="flex flex-1 min-h-0 overflow-hidden">
         <div className="flex flex-1 min-w-0 flex-col">
-          {/* Error Toast */}
           {error && (
             <div
               onClick={onClearError}
-              className="mx-auto mt-1.5 cursor-pointer rounded-lg border border-[#9e1c2b]/60 bg-[#3a1018]/95 px-4 py-1 text-xs text-[#f7c8ce] shadow-lg"
+              className="mx-auto mt-1.5 cursor-pointer rounded-xl border border-[var(--danger-border)] bg-[var(--danger-soft)] px-4 py-1 text-xs font-semibold text-[var(--danger-text)] shadow-[var(--shadow-sm)]"
             >
               {error} (click to dismiss)
             </div>
@@ -442,14 +461,15 @@ export function TablePage({
               isPeerMuted={voice.isPeerMuted}
               onSit={(seatIndex) => socket.emit('room:sit', { seatIndex }, () => {})}
               onStartGame={() => socket.emit('host:startGame')}
+              onRestartGame={() => socket.emit('host:restartGame')}
               onSetPeerVolume={voice.setPeerVolume}
               onSetPeerMuted={voice.setPeerMuted}
             />
             <VersionBadge className="absolute bottom-1.5 right-2.5 z-10" />
           </main>
 
-          {/* Bottom Leather Console */}
-          <footer className="border-t border-[#d4af63]/20 bg-[#120c09]/95 px-2.5 py-2 sm:px-4 backdrop-blur-md shadow-[0_-10px_30px_rgba(0,0,0,0.6)]">
+          {/* Bottom Action Console */}
+          <footer className="border-t border-[var(--border-subtle)] bg-[var(--bg-bar)] px-2.5 py-2 sm:px-4 backdrop-blur-md">
             <ActionBar
               tableState={tableState}
               onAction={(action) => socket.emit('game:action', action)}
@@ -501,16 +521,16 @@ export function TablePage({
       {confirmAction && (
         <div
           onClick={() => setConfirmAction(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-xs rounded-2xl border border-[#d4af63]/35 bg-gradient-to-b from-[#1e150f] to-[#120c09] p-5 text-center shadow-2xl"
+            className="w-full max-w-xs rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 text-center shadow-[var(--shadow-popover)]"
           >
-            <h3 className="font-serif-club text-lg font-bold text-[#f3d999]">
+            <h3 className="text-base font-bold text-[var(--text-primary)]">
               {confirmAction === 'leave' ? 'Leave Table?' : 'Sit Out?'}
             </h3>
-            <p className="mt-1.5 text-xs leading-relaxed text-[#cbb99d]">
+            <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">
               {confirmAction === 'leave'
                 ? 'You will leave your seat and return to the lobby.'
                 : 'You will fold the current hand (if active) and sit out until you return.'}
@@ -519,7 +539,7 @@ export function TablePage({
               <button
                 type="button"
                 onClick={() => setConfirmAction(null)}
-                className="flex-1 rounded-xl border border-[#d4af63]/30 bg-[#1b140e] py-2 text-xs font-bold uppercase tracking-wider text-[#dfd2bc] hover:border-[#d4af63]/60 hover:bg-[#261c14] transition cursor-pointer"
+                className="flex-1 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface-subtle)] py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] transition cursor-pointer"
               >
                 Cancel
               </button>
@@ -530,7 +550,7 @@ export function TablePage({
                     setConfirmAction(null);
                     handleLeave();
                   }}
-                  className="flex-1 rounded-xl border border-[#b53042]/60 bg-gradient-to-b from-[#7d1b29] to-[#59111c] py-2 text-xs font-extrabold uppercase tracking-wider text-[#fdf2f4] hover:from-[#922031] hover:to-[#691522] transition cursor-pointer"
+                  className="flex-1 rounded-xl bg-[var(--danger)] py-2 text-xs font-bold text-white hover:bg-[var(--danger-hover)] transition cursor-pointer"
                 >
                   Leave
                 </button>
@@ -541,7 +561,7 @@ export function TablePage({
                     setConfirmAction(null);
                     socket.emit('room:sitOut', { sittingOut: true });
                   }}
-                  className="btn-brass flex-1 rounded-xl py-2 text-xs font-extrabold uppercase tracking-wider transition cursor-pointer"
+                  className="btn-primary flex-1 rounded-xl py-2 text-xs font-bold transition cursor-pointer"
                 >
                   Sit Out
                 </button>

@@ -17,7 +17,7 @@ client/dist/
 blind-levels.json
 *.log
 *.pid
-.pokeromatic.*
+.pokerosan.*
 .cloudflared.*
 
 # Test coverage & caches

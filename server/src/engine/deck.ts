@@ -1,5 +1,5 @@
 import { randomInt } from 'node:crypto';
-import type { Card, Rank, Suit } from '@pokeromatic/shared';
+import type { Card, Rank, Suit } from '@pokerosan/shared';
 
 const RANKS: Rank[] = ['2', '3', '4', '5', '6', '7', '8', '9', 'T', 'J', 'Q', 'K', 'A'];
 const SUITS: Suit[] = ['s', 'h', 'd', 'c'];

@@ -33,7 +33,7 @@ export function VoiceControls({
     return (
       <span
         title="Voice requires HTTPS (or localhost)"
-        className="hidden sm:inline-block rounded-lg border border-[#d4af63]/15 bg-[#18110c] px-2.5 py-1.5 text-xs text-[#6f6152] cursor-not-allowed"
+        className="hidden sm:inline-flex h-8 items-center rounded-[9px] border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] px-2.5 text-xs text-[var(--text-muted)] cursor-not-allowed"
       >
         Voice (HTTPS only)
       </span>
@@ -47,12 +47,16 @@ export function VoiceControls({
           type="button"
           onClick={onJoinVoice}
           title="Join Voice"
-          className="flex items-center gap-1.5 rounded-lg border border-[#2f855a]/50 bg-[#124530] px-2 sm:px-3 py-1.5 text-xs font-semibold text-[#d7f5e5] hover:bg-[#17573d] transition cursor-pointer"
+          className="inline-flex h-8 items-center gap-1.5 rounded-[9px] border border-[var(--success-border)] bg-[var(--success-soft)] px-2 sm:px-2.5 text-xs font-semibold text-[var(--success-text)] hover:brightness-95 transition cursor-pointer"
         >
           <Mic className="h-3.5 w-3.5" />
           <span className="hidden sm:inline">Join Voice</span>
         </button>
-        {voiceError && <span className="hidden sm:inline text-xs text-[#e58c96]">{voiceError}</span>}
+        {voiceError && (
+          <span className="hidden sm:inline text-xs font-medium text-[var(--danger-text)]">
+            {voiceError}
+          </span>
+        )}
       </div>
     );
   }
@@ -63,10 +67,10 @@ export function VoiceControls({
         type="button"
         onClick={onToggleMute}
         title={isMuted ? 'Unmute microphone' : 'Mute microphone'}
-        className={`flex items-center gap-1.5 rounded-lg border px-2 sm:px-2.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
+        className={`inline-flex h-8 items-center gap-1.5 rounded-[9px] border px-2 sm:px-2.5 text-xs font-semibold transition cursor-pointer ${
           isMuted
-            ? 'border-[#9e1c2b]/60 bg-[#5c1622] text-[#fbe4e7] hover:bg-[#701c2a]'
-            : 'border-[#2f855a]/60 bg-[#145238] text-[#e6faef] hover:bg-[#1a6847]'
+            ? 'border-[var(--danger-border)] bg-[var(--danger-soft)] text-[var(--danger-text)]'
+            : 'border-[var(--success-border)] bg-[var(--success-soft)] text-[var(--success-text)]'
         }`}
       >
         {isMuted ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
@@ -77,10 +81,10 @@ export function VoiceControls({
         type="button"
         onClick={onTogglePtt}
         title="Push-to-Talk (hold Spacebar)"
-        className={`hidden sm:flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
+        className={`hidden sm:inline-flex h-8 items-center gap-1 rounded-[9px] border px-2.5 text-xs font-semibold transition cursor-pointer ${
           pttEnabled
-            ? 'border-[#e8c97e] bg-[#332412] text-[#f5dc99]'
-            : 'border-[#d4af63]/20 bg-[#1b140e] text-[#cfc0a7] hover:border-[#d4af63]/50 hover:bg-[#241a12]'
+            ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent-text)]'
+            : 'border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] text-[var(--text-secondary)] hover:border-[var(--border-default)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]'
         }`}
       >
         <Radio className="h-3.5 w-3.5" />
@@ -91,7 +95,7 @@ export function VoiceControls({
         <select
           value={selectedDeviceId}
           onChange={(e) => onSelectDevice(e.target.value)}
-          className="hidden sm:block max-w-[130px] rounded-lg border border-[#d4af63]/20 bg-[#1b140e] px-2 py-1 text-xs text-[#e8dcc4] outline-none"
+          className="hidden sm:block h-8 max-w-[130px] rounded-[9px] border border-[var(--border-default)] bg-[var(--bg-input)] px-2 text-xs text-[var(--text-primary)] outline-none"
         >
           {devices.map((d, i) => (
             <option key={d.deviceId} value={d.deviceId}>
@@ -105,7 +109,7 @@ export function VoiceControls({
         type="button"
         onClick={onLeaveVoice}
         title="Leave Voice"
-        className="rounded-lg border border-[#d4af63]/20 bg-[#1b140e] p-1.5 text-[#a89882] hover:border-[#8f2433]/60 hover:bg-[#3a1219] hover:text-[#f5b4bc] cursor-pointer"
+        className="inline-flex h-8 w-8 items-center justify-center rounded-[9px] border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] text-[var(--text-secondary)] hover:border-[var(--danger-border)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger-text)] transition cursor-pointer"
       >
         <PhoneOff className="h-3.5 w-3.5" />
       </button>

@@ -796,10 +796,14 @@ describe('PokerTable', () => {
     expect(sweep.winners).toHaveLength(1);
     expect(sweep.winners[0].playerId).toBe('b');
     expect(sweep.winners[0].amountWon).toBe(700);
-    const sweepWinLogs = sweep.logs.filter((l) => l.type === 'win');
-    expect(sweepWinLogs).toHaveLength(1);
-    expect(sweepWinLogs[0].text).toContain('Bob won 700');
-    expect(sweepWinLogs[0].text).not.toContain('Side Pot');
+    const sweepPotWinLogs = sweep.logs.filter(
+      (l) => l.type === 'win' && !l.text.startsWith('🏆')
+    );
+    expect(sweepPotWinLogs).toHaveLength(1);
+    expect(sweepPotWinLogs[0].text).toContain('Bob won 700');
+    expect(sweepPotWinLogs[0].text).not.toContain('Side Pot');
+    expect(sweep.matchWinners).toHaveLength(1);
+    expect(sweep.matchWinners[0]).toMatchObject({ playerId: 'b', reason: 'elimination', stack: 700 });
     sweep.destroy();
 
     // 2) Short (AA) wins Main (300), Bob (KK) wins Side 1 (400) -> 2 separate winners & 2 win logs!
@@ -880,6 +884,193 @@ describe('PokerTable', () => {
     expect(table.seats[1]!.stack).toBe(2750);
 
     standardTable.destroy();
+    table.destroy();
+  });
+
+  it('declares elimination match winner in a normal game when all opponents bust, and clears it if play resumes via rebuy', () => {
+    const table = createTestTable({ startingStack: 100, winningCountTarget: 0 });
+    table.seatPlayer({ seatIndex: 0, playerId: 'p1', sessionToken: 't1', name: 'Alice', avatarId: 'baron', isHost: true });
+    table.seatPlayer({ seatIndex: 5, playerId: 'p2', sessionToken: 't2', name: 'Bob', avatarId: 'whisky', isHost: false });
+    table.startGame('p1');
+
+    // Rig hole cards and board (burn + flop + burn + turn + burn + river) so Alice's aces always beat Bob's kings
+    table.seats[0]!.holeCards = ['As', 'Ah'];
+    table.seats[5]!.holeCards = ['Ks', 'Kh'];
+    const deck = (table as unknown as { deck: string[]; deckCursor: number });
+    deck.deck = ['3c', '2c', '5d', '8h', '4c', 'Jc', '6d', '9s'];
+    deck.deckCursor = 0;
+
+    // Both players go all-in preflop
+    expect(table.handleAction('p1', { type: 'BET_OR_RAISE', amount: 100 }).ok).toBe(true);
+    expect(table.handleAction('p2', { type: 'CALL' }).ok).toBe(true);
+
+    // Advance through runout to showdown
+    vi.advanceTimersByTime(100);
+    expect(table.street).toBe('SHOWDOWN');
+    expect(table.seats[0]!.stack).toBe(200);
+    expect(table.seats[5]!.stack).toBe(0);
+    expect(table.seats[5]!.status).toBe('BUSTED');
+
+    expect(table.matchWinners).toHaveLength(1);
+    expect(table.matchWinners[0]).toMatchObject({
+      playerId: 'p1',
+      name: 'Alice',
+      avatarId: 'baron',
+      wins: 1,
+      rebuys: 0,
+      targetWins: 0,
+      reason: 'elimination',
+      stack: 200,
+    });
+    expect(table.matchWinners[0].announcedAt).toBeGreaterThan(0);
+
+    // After showdown timer, table waits because only 1 player has chips; winner stays displayed
+    vi.advanceTimersByTime(100);
+    expect(table.street).toBe('WAITING');
+    expect(table.matchWinners).toHaveLength(1);
+
+    // If Bob rebuys, Hand 2 begins and the previous elimination winner clears for the new round
+    expect(table.rebuy('p2').ok).toBe(true);
+    expect(table.street).toBe('PREFLOP');
+    expect(table.handNumber).toBe(2);
+    expect(table.matchWinners).toHaveLength(0);
+
+    table.destroy();
+  });
+
+  it('does not declare elimination winner when another player still has chips or when winningCountTarget is active', () => {
+    const table = createTestTable({ startingStack: 100, winningCountTarget: 0 });
+    table.seatPlayer({ seatIndex: 0, playerId: 'p1', sessionToken: 't1', name: 'Alice', avatarId: 'baron', isHost: true });
+    table.seatPlayer({ seatIndex: 3, playerId: 'p2', sessionToken: 't2', name: 'Bob', avatarId: 'whisky', isHost: false });
+    table.seatPlayer({ seatIndex: 7, playerId: 'p3', sessionToken: 't3', name: 'Carol', avatarId: 'cigar', isHost: false });
+    table.setSitOut('p3', true); // Sitting out, but still has 100 chips!
+    table.startGame('p1');
+
+    table.seats[0]!.holeCards = ['As', 'Ah'];
+    table.seats[3]!.holeCards = ['Ks', 'Kh'];
+    const deck = (table as unknown as { deck: string[]; deckCursor: number });
+    deck.deck = ['3c', '2c', '5d', '8h', '4c', 'Jc', '6d', '9s'];
+    deck.deckCursor = 0;
+
+    expect(table.handleAction('p1', { type: 'BET_OR_RAISE', amount: 100 }).ok).toBe(true);
+    expect(table.handleAction('p2', { type: 'CALL' }).ok).toBe(true);
+    vi.advanceTimersByTime(100);
+
+    expect(table.seats[3]!.status).toBe('BUSTED');
+    expect(table.matchWinners).toHaveLength(0);
+    table.destroy();
+  });
+
+  it('restores eliminated bots along with all current players when host plays again in a regular game', () => {
+    const table = createTestTable({ startingStack: 100, winningCountTarget: 0 });
+    table.seatPlayer({ seatIndex: 0, playerId: 'p1', sessionToken: 't1', name: 'Alice', avatarId: 'baron', isHost: true });
+    expect(table.addBots(2)).toBe(2);
+
+    const initialBots = table.seats
+      .filter((s): s is NonNullable<typeof s> => s !== null && s.isBot)
+      .map((b) => ({ seatIndex: b.seatIndex, name: b.name, avatarId: b.avatarId }));
+    expect(initialBots).toHaveLength(2);
+
+    table.startGame('p1');
+
+    // Bust both bots on Hand 1: simulate both bots ending with 0 chips and Alice with 300
+    const bot1 = table.seats[initialBots[0].seatIndex]!;
+    const bot2 = table.seats[initialBots[1].seatIndex]!;
+    table.seats[0]!.holeCards = ['As', 'Ah'];
+    bot1.holeCards = ['Ks', 'Kh'];
+    bot2.holeCards = ['Qs', 'Qh'];
+    const deck = (table as unknown as { deck: string[]; deckCursor: number });
+    deck.deck = ['3c', '2c', '5d', '8h', '4c', 'Jc', '6d', '9s'];
+    deck.deckCursor = 0;
+
+    // Drive all three players all-in by acting in turn order
+    let safety = 0;
+    while (table.street === 'PREFLOP' && table.activeSeatIndex !== null && safety++ < 10) {
+      const actor = table.seats[table.activeSeatIndex]!;
+      const valid = table.getStateForPlayer(actor.playerId).validActions!;
+      if (valid.canBetOrRaise) {
+        table.handleAction(actor.playerId, { type: 'BET_OR_RAISE', amount: valid.maxBetTo });
+      } else {
+        table.handleAction(actor.playerId, { type: 'CALL' });
+      }
+    }
+
+    // Complete runout to showdown -> both bots busted, Alice wins by elimination
+    vi.advanceTimersByTime(100);
+    expect(table.street).toBe('SHOWDOWN');
+    expect(table.matchWinners).toHaveLength(1);
+    expect(table.matchWinners[0]).toMatchObject({ playerId: 'p1', reason: 'elimination', stack: 300 });
+
+    // Showdown timer fires -> busted bots are removed from seats and table enters WAITING
+    vi.advanceTimersByTime(100);
+    expect(table.street).toBe('WAITING');
+    expect(table.seats.filter((s) => s !== null && s.isBot)).toHaveLength(0);
+
+    // Host clicks Play Again (restartGame) -> both eliminated bots are restored with fresh stacks and Hand #1 begins
+    expect(table.restartGame('p1').ok).toBe(true);
+    expect(table.handNumber).toBe(1);
+    expect(table.street).toBe('PREFLOP');
+    expect(table.matchWinners).toHaveLength(0);
+
+    const restoredBots = table.seats.filter((s): s is NonNullable<typeof s> => s !== null && s.isBot);
+    expect(restoredBots).toHaveLength(2);
+    for (const orig of initialBots) {
+      const restored = table.seats[orig.seatIndex];
+      expect(restored).not.toBeNull();
+      expect(restored!.isBot).toBe(true);
+      expect(restored!.name).toBe(orig.name);
+      expect(restored!.avatarId).toBe(orig.avatarId);
+      expect(restored!.stack + restored!.currentBet).toBe(100);
+    }
+
+    // If a human takes one of the busted bot's seats before Play Again, the bot moves to another open seat
+    // Bust bots again and seat a human at bot 0's seat before restarting
+    table.seats[initialBots[0].seatIndex]!.stack = 0;
+    table.seats[initialBots[1].seatIndex]!.stack = 0;
+    table.startNextHand(); // removes both busted bots, enters WAITING
+    expect(table.seats[initialBots[0].seatIndex]).toBeNull();
+    expect(
+      table.seatPlayer({
+        seatIndex: initialBots[0].seatIndex,
+        playerId: 'p2',
+        sessionToken: 't2',
+        name: 'Human Guest',
+        avatarId: 'fox',
+        isHost: false,
+      }).ok
+    ).toBe(true);
+    expect(table.restartGame('p1').ok).toBe(true);
+    expect(table.seats[initialBots[0].seatIndex]!.playerId).toBe('p2');
+    expect(table.seats.filter((s) => s !== null && s.isBot)).toHaveLength(2);
+    expect(table.seats.filter((s) => s !== null)).toHaveLength(4);
+
+    // Even if a bot was kicked/removed mid-game (not just busted), restart still tops up to initialBotCount (2)
+    const oneBot = table.seats.find((s) => s !== null && s.isBot)!;
+    table.removePlayer(oneBot.playerId);
+    expect(table.seats.filter((s) => s !== null && s.isBot)).toHaveLength(1);
+    expect(table.restartGame('p1').ok).toBe(true);
+    expect(table.seats.filter((s) => s !== null && s.isBot)).toHaveLength(2);
+
+    table.destroy();
+  });
+
+  it('restores initial number of bots on restart even in winning-count mode', () => {
+    const table = createTestTable({ startingStack: 100, winningCountTarget: 5 });
+    table.seatPlayer({ seatIndex: 0, playerId: 'p1', sessionToken: 't1', name: 'Alice', avatarId: 'baron', isHost: true });
+    expect(table.addBots(3)).toBe(3);
+    table.startGame('p1');
+
+    // Remove 2 bots (one busted, one left) leaving only 1 bot seated
+    const bots = table.seats.filter((s): s is NonNullable<typeof s> => s !== null && s.isBot);
+    bots[0].stack = 0;
+    table.removePlayer(bots[1].playerId);
+    table.startNextHand(); // removes busted bot[0]
+    expect(table.seats.filter((s) => s !== null && s.isBot)).toHaveLength(1);
+
+    // Restarting restores back to the initial 3 bots
+    expect(table.restartGame('p1').ok).toBe(true);
+    expect(table.seats.filter((s) => s !== null && s.isBot)).toHaveLength(3);
+    expect(table.seats.filter((s) => s !== null)).toHaveLength(4);
     table.destroy();
   });
 });

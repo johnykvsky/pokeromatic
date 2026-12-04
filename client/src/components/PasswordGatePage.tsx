@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Eye, EyeOff, KeyRound, Lock } from 'lucide-react';
-import { INPUT_LIMITS } from '@pokeromatic/shared';
+import { INPUT_LIMITS } from '@pokerosan/shared';
+import { ThemeSwitcher } from './ThemeSwitcher';
 
 interface PasswordGatePageProps {
   inviteRoomCode: string | null;
@@ -47,40 +48,41 @@ export function PasswordGatePage({ inviteRoomCode, onAuthenticated }: PasswordGa
   };
 
   return (
-    <div className="lounge-bg flex min-h-dvh items-center justify-center p-3 sm:p-4">
-      <div className="relative w-full max-w-md rounded-2xl border border-[#d4af63]/35 bg-gradient-to-b from-[#1b130e]/95 to-[#120c09]/95 p-5 sm:p-8 shadow-[0_28px_70px_rgba(0,0,0,0.85)]">
-        {/* Subtle Gold Inner Corner Frame */}
-        <div className="pointer-events-none absolute inset-2.5 rounded-xl border border-[#d4af63]/12" />
+    <div className="app-canvas flex min-h-dvh items-center justify-center p-4">
+      <div className="relative w-full max-w-md rounded-[20px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 sm:p-8 shadow-[var(--shadow-card)]">
+        <div className="mb-5 flex justify-end">
+          <ThemeSwitcher compact />
+        </div>
 
-        <div className="relative mb-6 flex flex-col items-center text-center">
-          <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-full border border-[#e8c97e]/65 bg-gradient-to-br from-[#2a1d13] to-[#120b07] text-3xl text-[#e8c97e] shadow-lg">
+        <div className="mb-6 flex flex-col items-center text-center">
+          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-[var(--accent-border)] bg-[var(--accent-soft)] text-2xl text-[var(--accent)]">
             ♠
           </div>
-          <h1 className="font-serif-club text-2xl sm:text-3xl font-bold tracking-[0.14em] text-[#f3d999]">
-            POKEROMATIC
+          <h1 className="text-2xl font-extrabold tracking-tight text-[var(--text-primary)]">
+            Pokerosan
           </h1>
-          <p className="mt-1 text-xs tracking-wide text-[#a89882]">
-            Private Card Room • Members Only
+          <p className="mt-1 text-xs font-medium text-[var(--text-secondary)]">
+            Private Card Room · Members Only
           </p>
 
           {inviteRoomCode && (
-            <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-[#d4af63]/30 bg-[#100b08]/90 px-3.5 py-1.5 text-xs text-[#e6d7bd]">
-              <KeyRound className="h-3.5 w-3.5 text-[#e8c97e]" />
+            <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-[var(--border-default)] bg-[var(--bg-surface-subtle)] px-3.5 py-1.5 text-xs text-[var(--text-secondary)]">
+              <KeyRound className="h-3.5 w-3.5 text-[var(--accent)]" />
               <span>Invited to table</span>
-              <span className="font-mono font-bold tracking-[0.2em] text-[#f3d999]">
+              <span className="font-mono-code font-bold tracking-[0.18em] text-[var(--text-primary)]">
                 {inviteRoomCode}
               </span>
             </div>
           )}
         </div>
 
-        <form onSubmit={handleSubmit} className="relative space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label
               htmlFor="club-password"
-              className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#cbb99d]"
+              className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)]"
             >
-              <Lock className="h-3.5 w-3.5 text-[#d4af63]" />
+              <Lock className="h-3.5 w-3.5 text-[var(--accent)]" />
               Club Password
             </label>
             <div className="relative">
@@ -93,13 +95,13 @@ export function PasswordGatePage({ inviteRoomCode, onAuthenticated }: PasswordGa
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Enter the shared password"
-                className="w-full rounded-xl border border-[#d4af63]/25 bg-[#100b08] py-2.5 pl-3.5 pr-11 text-sm text-[#f4ecdc] placeholder-[#6c5e4e] outline-none focus:border-[#e8c97e]"
+                className="h-10 w-full rounded-[10px] border border-[var(--border-default)] bg-[var(--bg-input)] pl-3.5 pr-11 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] outline-none transition focus:border-[var(--accent)] focus:ring-3 focus:ring-[var(--accent-soft)]"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((prev) => !prev)}
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
-                className="absolute right-2 top-1/2 -translate-y-1/2 flex h-8 w-8 items-center justify-center rounded-lg text-[#9c8c77] hover:text-[#e8c97e] transition cursor-pointer"
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] transition cursor-pointer"
               >
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
@@ -107,7 +109,7 @@ export function PasswordGatePage({ inviteRoomCode, onAuthenticated }: PasswordGa
           </div>
 
           {error && (
-            <div className="rounded-lg border border-[#9e1c2b]/60 bg-[#3a1018]/80 px-3 py-2 text-xs text-[#f7c8ce]">
+            <div className="rounded-xl border border-[var(--danger-border)] bg-[var(--danger-soft)] px-3 py-2 text-xs font-medium text-[var(--danger-text)]">
               {error}
             </div>
           )}
@@ -115,12 +117,12 @@ export function PasswordGatePage({ inviteRoomCode, onAuthenticated }: PasswordGa
           <button
             type="submit"
             disabled={submitting}
-            className="btn-brass w-full rounded-xl py-3 text-sm font-extrabold tracking-wider uppercase transition disabled:opacity-45 cursor-pointer"
+            className="btn-primary h-11 w-full rounded-xl text-sm font-bold transition disabled:opacity-45 cursor-pointer"
           >
             {submitting ? 'Verifying...' : 'Enter Card Room'}
           </button>
 
-          <p className="text-center text-[11px] leading-relaxed text-[#8d7d69]">
+          <p className="text-center text-xs text-[var(--text-muted)]">
             Ask the table host for the password to join a game.
           </p>
         </form>

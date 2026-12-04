@@ -4,7 +4,7 @@ import type {
   ClientToServerEvents,
   ServerToClientEvents,
   TableSettings,
-} from '@pokeromatic/shared';
+} from '@pokerosan/shared';
 import { PokerTable } from '../engine/PokerTable.js';
 import { getIceServers } from '../config.js';
 import { loadSavedBlindLevels } from './blindLevelsStore.js';

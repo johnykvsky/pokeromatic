@@ -1,13 +1,13 @@
 .PHONY: help install build clean test typecheck dev start stop restart status logs tunnel stop-tunnel
 
-PID_FILE := .pokeromatic.pid
-LOG_FILE := .pokeromatic.log
+PID_FILE := .pokerosan.pid
+LOG_FILE := .pokerosan.log
 TUNNEL_PID_FILE := .cloudflared.pid
 TUNNEL_LOG_FILE := .cloudflared.log
 PORT ?= 3000
 
 help:
-	@echo "Pokeromatic Makefile targets:"
+	@echo "Pokerosan Makefile targets:"
 	@echo "  make install      - Install npm dependencies"
 	@echo "  make build        - Build shared, client, and server"
 	@echo "  make clean        - Stop server and remove build outputs, caches, and logs"
@@ -45,19 +45,19 @@ dev:
 
 start:
 	@if [ -f $(PID_FILE) ] && kill -0 $$(cat $(PID_FILE)) 2>/dev/null; then \
-		echo "Pokeromatic is already running (PID $$(cat $(PID_FILE))) on http://localhost:$(PORT)"; \
+		echo "Pokerosan is already running (PID $$(cat $(PID_FILE))) on http://localhost:$(PORT)"; \
 	else \
 		if [ ! -f server/dist/index.js ] || [ ! -f client/dist/index.html ]; then \
-			echo "Building Pokeromatic..."; \
+			echo "Building Pokerosan..."; \
 			npm run build; \
 		fi; \
 		PORT=$(PORT) nohup node server/dist/index.js > $(LOG_FILE) 2>&1 & \
 		echo $$! > $(PID_FILE); \
 		sleep 1; \
 		if kill -0 $$(cat $(PID_FILE)) 2>/dev/null; then \
-			echo "Pokeromatic started (PID $$(cat $(PID_FILE))) on http://localhost:$(PORT)"; \
+			echo "Pokerosan started (PID $$(cat $(PID_FILE))) on http://localhost:$(PORT)"; \
 		else \
-			echo "Failed to start Pokeromatic. Check $(LOG_FILE):"; \
+			echo "Failed to start Pokerosan. Check $(LOG_FILE):"; \
 			cat $(LOG_FILE); \
 			rm -f $(PID_FILE); \
 			exit 1; \
@@ -69,9 +69,9 @@ stop: stop-tunnel
 		PID=$$(cat $(PID_FILE)); \
 		if kill -0 $$PID 2>/dev/null; then \
 			kill $$PID; \
-			echo "Stopped Pokeromatic (PID $$PID)"; \
+			echo "Stopped Pokerosan (PID $$PID)"; \
 		else \
-			echo "Pokeromatic was not running (stale PID file $(PID_FILE) removed)"; \
+			echo "Pokerosan was not running (stale PID file $(PID_FILE) removed)"; \
 		fi; \
 		rm -f $(PID_FILE); \
 	fi
@@ -80,9 +80,9 @@ restart: stop build start
 
 status:
 	@if [ -f $(PID_FILE) ] && kill -0 $$(cat $(PID_FILE)) 2>/dev/null; then \
-		echo "Pokeromatic server: RUNNING (PID $$(cat $(PID_FILE)), port $(PORT))"; \
+		echo "Pokerosan server: RUNNING (PID $$(cat $(PID_FILE)), port $(PORT))"; \
 	else \
-		echo "Pokeromatic server: STOPPED"; \
+		echo "Pokerosan server: STOPPED"; \
 	fi
 	@if [ -f $(TUNNEL_PID_FILE) ] && kill -0 $$(cat $(TUNNEL_PID_FILE)) 2>/dev/null; then \
 		URL=$$(grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' $(TUNNEL_LOG_FILE) 2>/dev/null | head -n 1); \

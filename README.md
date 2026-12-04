@@ -1,4 +1,4 @@
-# Pokeromatic
+# Pokerosan
 
 A browser-based **No-Limit Texas Hold'em** poker table for up to **10 friends**, styled after a private Gentlemen's Club card room with built-in **WebRTC voice chat** and bot players.
 
@@ -58,8 +58,8 @@ Render serves the app over HTTPS with WebSockets out of the box — create a tab
 To run the same container locally or on any Docker host:
 
 ```bash
-docker build -t pokeromatic .
-docker run -p 3000:3000 --env-file .env pokeromatic
+docker build -t pokerosan .
+docker run -p 3000:3000 --env-file .env pokerosan
 ```
 
 ---

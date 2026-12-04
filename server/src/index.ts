@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { Server } from 'socket.io';
-import type { ClientToServerEvents, ServerToClientEvents } from '@pokeromatic/shared';
+import type { ClientToServerEvents, ServerToClientEvents } from '@pokerosan/shared';
 import { APP_PASSWORD, CORS_ORIGINS, HOST, PORT } from './config.js';
 import { createAuthGate } from './auth.js';
 import { RoomManager } from './rooms/RoomManager.js';
@@ -98,7 +98,7 @@ if (fs.existsSync(clientIndexHtml)) {
 httpServer.listen(PORT, HOST, () => {
   const gateStatus = authGate.required ? 'enabled (APP_PASSWORD set)' : 'disabled';
   console.log(
-    `Pokeromatic v${APP_VERSION} server listening on http://${HOST}:${PORT} (password gate: ${gateStatus})`
+    `Pokerosan v${APP_VERSION} server listening on http://${HOST}:${PORT} (password gate: ${gateStatus})`
   );
 });
 

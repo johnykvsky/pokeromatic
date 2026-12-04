@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ClientTableState } from '@pokeromatic/shared';
+import type { ClientTableState } from '@pokerosan/shared';
 import { CommunityBoard } from './CommunityBoard';
 import { SeatPod } from './SeatPod';
 
@@ -10,21 +10,22 @@ interface PokerTableViewProps {
   isPeerMuted: (playerId: string) => boolean;
   onSit: (seatIndex: number) => void;
   onStartGame: () => void;
+  onRestartGame?: () => void;
   onSetPeerVolume: (playerId: string, volume: number) => void;
   onSetPeerMuted: (playerId: string, muted: boolean) => void;
 }
 
 const DESKTOP_SEAT_LAYOUT: { left: string; top: string; cardSide: 'top' | 'left' | 'right' }[] = [
-  { left: '50%', top: '85%', cardSide: 'top' },   // Slot 0: bottom-center (YOU) -> cards above
-  { left: '22%', top: '86%', cardSide: 'left' },  // Slot 1: bottom-left -> cards outside (left)
-  { left: '18%', top: '63%', cardSide: 'left' },  // Slot 2: lower-left -> cards outside (left)
-  { left: '18%', top: '36%', cardSide: 'left' },  // Slot 3: upper-left -> cards outside (left)
-  { left: '22%', top: '13%', cardSide: 'left' },  // Slot 4: top-left -> cards outside (left)
+  { left: '50%', top: '86%', cardSide: 'top' },   // Slot 0: bottom-center (YOU) -> cards above
+  { left: '21%', top: '86%', cardSide: 'left' },  // Slot 1: bottom-left -> cards outside (left)
+  { left: '16%', top: '62%', cardSide: 'left' },  // Slot 2: lower-left -> cards outside (left)
+  { left: '16%', top: '36%', cardSide: 'left' },  // Slot 3: upper-left -> cards outside (left)
+  { left: '21%', top: '13%', cardSide: 'left' },  // Slot 4: top-left -> cards outside (left)
   { left: '50%', top: '10%', cardSide: 'right' }, // Slot 5: top-center -> cards on right
-  { left: '78%', top: '13%', cardSide: 'right' }, // Slot 6: top-right -> cards outside (right)
-  { left: '82%', top: '36%', cardSide: 'right' }, // Slot 7: upper-right -> cards outside (right)
-  { left: '82%', top: '63%', cardSide: 'right' }, // Slot 8: lower-right -> cards outside (right)
-  { left: '78%', top: '86%', cardSide: 'right' }, // Slot 9: bottom-right -> cards outside (right)
+  { left: '79%', top: '13%', cardSide: 'right' }, // Slot 6: top-right -> cards outside (right)
+  { left: '84%', top: '36%', cardSide: 'right' }, // Slot 7: upper-right -> cards outside (right)
+  { left: '84%', top: '62%', cardSide: 'right' }, // Slot 8: lower-right -> cards outside (right)
+  { left: '79%', top: '86%', cardSide: 'right' }, // Slot 9: bottom-right -> cards outside (right)
 ];
 
 const PORTRAIT_SEAT_LAYOUT: { left: string; top: string; cardSide: 'top' | 'bottom' }[] = [
@@ -40,8 +41,8 @@ const PORTRAIT_SEAT_LAYOUT: { left: string; top: string; cardSide: 'top' | 'bott
   { left: '84%', top: '82%', cardSide: 'top' },    // Slot 9: bottom-right
 ];
 
-const DESKTOP_STAGE_W = 1100;
-const DESKTOP_STAGE_H = 580;
+const DESKTOP_STAGE_W = 1080;
+const DESKTOP_STAGE_H = 570;
 
 export function PokerTableView({
   tableState,
@@ -50,6 +51,7 @@ export function PokerTableView({
   isPeerMuted,
   onSit,
   onStartGame,
+  onRestartGame,
   onSetPeerVolume,
   onSetPeerMuted,
 }: PokerTableViewProps) {
@@ -105,17 +107,15 @@ export function PokerTableView({
 
   const stageContent = (
     <div className="relative h-full w-full">
-      {/* Multi-Layer Luxury Table: Mahogany Wood Rim -> Padded Espresso Leather -> British Racing Green Baize */}
+      {/* Airy Modern Table: Matte Outer Rail -> Slim Inner Rim -> Eucalyptus/Pine Felt */}
       <div
-        className={`table-mahogany-rim absolute rounded-[999px] ${
-          isPortraitMobile
-            ? 'inset-x-[10%] inset-y-[8%] p-[7px]'
-            : 'inset-x-[16%] inset-y-[16%] p-[9px] sm:p-[12px]'
+        className={`table-rail-outer absolute rounded-[999px] ${
+          isPortraitMobile ? 'inset-x-[10%] inset-y-[8%] p-[6px]' : 'inset-x-[16%] inset-y-[16%] p-[8px]'
         }`}
       >
         <div
-          className={`table-leather-rail h-full w-full rounded-[999px] ${
-            isPortraitMobile ? 'p-[7px]' : 'p-[9px] sm:p-[13px]'
+          className={`table-rail-inner h-full w-full rounded-[999px] ${
+            isPortraitMobile ? 'p-[3px]' : 'p-[4px]'
           }`}
         >
           <div
@@ -123,45 +123,30 @@ export function PokerTableView({
               isPortraitMobile ? 'p-2' : 'p-4 sm:p-6'
             }`}
           >
-            {/* Inlaid Antique-Brass Betting Line */}
+            {/* Single Clean Betting Line */}
             <div
-              className={`pointer-events-none absolute rounded-[999px] border border-[#d4af63]/28 ${
-                isPortraitMobile ? 'inset-[8px]' : 'inset-[12px] sm:inset-[16px]'
-              }`}
-            />
-            <div
-              className={`pointer-events-none absolute rounded-[999px] border border-[#d4af63]/10 ${
-                isPortraitMobile ? 'inset-[11px]' : 'inset-[16px] sm:inset-[20px]'
+              className={`pointer-events-none absolute rounded-[999px] border border-[var(--felt-line)] ${
+                isPortraitMobile ? 'inset-[10px]' : 'inset-[14px]'
               }`}
             />
 
-            {/* Subtle Embossed Private Club Watermark */}
-            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center opacity-[0.06] select-none">
+            {/* Minimal Watermark */}
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center select-none">
               <span
-                className={`font-serif-club font-bold text-[#f3d999] ${
-                  isPortraitMobile
-                    ? 'text-xl tracking-[0.2em]'
-                    : 'text-3xl sm:text-5xl tracking-[0.3em]'
+                className={`font-extrabold tracking-[0.26em] text-[var(--felt-watermark)] ${
+                  isPortraitMobile ? 'text-lg' : 'text-2xl sm:text-3xl'
                 }`}
               >
-                POKEROMATIC
-              </span>
-              <span
-                className={`mt-1 text-[#f3d999] ${
-                  isPortraitMobile
-                    ? 'text-[8px] tracking-[0.3em]'
-                    : 'text-[10px] sm:text-xs tracking-[0.45em]'
-                }`}
-              >
-                PRIVATE CARD ROOM
+                POKEROSAN
               </span>
             </div>
 
-            <div className={isPortraitMobile ? 'relative z-10' : 'relative z-10 -mt-3'}>
+            <div className={isPortraitMobile ? 'relative z-10' : 'relative z-10 -mt-1.5'}>
               <CommunityBoard
                 tableState={tableState}
                 compact={isPortraitMobile}
                 onStartGame={onStartGame}
+                onRestartGame={onRestartGame}
               />
             </div>
           </div>

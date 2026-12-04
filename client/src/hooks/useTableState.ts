@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { ClientTableState, TableSettings } from '@pokeromatic/shared';
+import type { ClientTableState, TableSettings } from '@pokerosan/shared';
 import { socket } from '../lib/socket';
 import { playSfx } from '../lib/sounds';
 
@@ -10,7 +10,7 @@ export interface SavedSession {
   avatarId: string;
 }
 
-const SESSION_KEY = 'pokeromatic_session';
+const SESSION_KEY = 'pokerosan_session';
 
 export function loadSavedSession(): SavedSession | null {
   try {

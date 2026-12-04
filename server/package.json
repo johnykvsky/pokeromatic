@@ -1,6 +1,6 @@
 {
-  "name": "@pokeromatic/server",
-  "version": "0.0.3",
+  "name": "@pokerosan/server",
+  "version": "0.0.5",
   "private": true,
   "type": "module",
   "scripts": {
@@ -11,7 +11,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@pokeromatic/shared": "*",
+    "@pokerosan/shared": "*",
     "dotenv": "^16.4.7",
     "express": "^5.1.0",
     "pokersolver": "^2.1.4",

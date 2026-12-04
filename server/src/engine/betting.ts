@@ -1,4 +1,4 @@
-import type { BetPreset, ValidActionsInfo } from '@pokeromatic/shared';
+import type { BetPreset, ValidActionsInfo } from '@pokerosan/shared';
 
 export interface BettingCalculationInput {
   seatCurrentBet: number;

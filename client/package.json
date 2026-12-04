@@ -1,6 +1,6 @@
 {
-  "name": "@pokeromatic/client",
-  "version": "0.0.3",
+  "name": "@pokerosan/client",
+  "version": "0.0.5",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,7 +9,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@pokeromatic/shared": "*",
+    "@pokerosan/shared": "*",
     "lucide-react": "^0.475.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",

@@ -5,8 +5,9 @@ import {
   INPUT_LIMITS,
   parseStrictInt,
   type BlindLevel,
-} from '@pokeromatic/shared';
+} from '@pokerosan/shared';
 import { BlindLevelsEditor } from './BlindLevelsEditor';
+import { ThemeSwitcher } from './ThemeSwitcher';
 
 interface BlindLevelsPageProps {
   initialLevels: BlindLevel[];
@@ -76,39 +77,42 @@ export function BlindLevelsPage({ initialLevels, onSave, onBack }: BlindLevelsPa
   };
 
   return (
-    <div className="lounge-bg flex min-h-screen items-center justify-center p-4">
-      <div className="relative w-full max-w-2xl rounded-2xl border border-[#d4af63]/35 bg-gradient-to-b from-[#1b130e]/95 to-[#120c09]/95 p-6 sm:p-8 shadow-[0_28px_70px_rgba(0,0,0,0.85)]">
-        <div className="pointer-events-none absolute inset-2.5 rounded-xl border border-[#d4af63]/12" />
-
-        <div className="relative mb-5 flex items-center justify-between">
+    <div className="app-canvas flex min-h-dvh items-center justify-center p-4">
+      <div className="w-full max-w-2xl rounded-[20px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-7 shadow-[var(--shadow-card)]">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
           <button
             type="button"
             onClick={onBack}
-            className="flex items-center gap-1.5 rounded-lg border border-[#d4af63]/25 bg-[#16100c] px-3 py-1.5 text-xs font-semibold text-[#e6d7bd] hover:border-[#d4af63]/60 hover:bg-[#221912] cursor-pointer"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface-subtle)] px-3 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-surface-hover)] transition cursor-pointer"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             Back
           </button>
-          <h1 className="font-serif-club text-xl font-bold tracking-wide text-[#f3d999]">
+
+          <h1 className="text-lg font-extrabold tracking-tight text-[var(--text-primary)]">
             Tournament Blind Schedule
           </h1>
-          <button
-            type="button"
-            onClick={() => setLevels(DEFAULT_BLIND_LEVELS.map((l) => ({ ...l })))}
-            title="Reset to defaults"
-            className="flex items-center gap-1 rounded-lg border border-[#d4af63]/25 bg-[#16100c] px-2.5 py-1.5 text-xs text-[#cbb99d] hover:border-[#d4af63]/60 hover:bg-[#221912] cursor-pointer"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            Reset
-          </button>
+
+          <div className="flex items-center gap-2">
+            <ThemeSwitcher compact />
+            <button
+              type="button"
+              onClick={() => setLevels(DEFAULT_BLIND_LEVELS.map((l) => ({ ...l })))}
+              title="Reset to defaults"
+              className="inline-flex h-8 items-center gap-1 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface-subtle)] px-2.5 text-xs font-semibold text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)] transition cursor-pointer"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Reset
+            </button>
+          </div>
         </div>
 
-        <p className="relative mb-4 text-xs text-[#a89882]">
+        <p className="mb-4 text-xs text-[var(--text-secondary)]">
           Configure up to 10 blind levels. Saved levels persist on the server and load automatically
-          every time you restart Pokeromatic.
+          every time you restart Pokerosan.
         </p>
 
-        <div className="relative rounded-xl border border-[#d4af63]/20 bg-[#100b08]/85 p-4">
+        <div className="rounded-[14px] border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] p-4">
           <BlindLevelsEditor
             levels={levels}
             onChange={(next) => {
@@ -119,20 +123,20 @@ export function BlindLevelsPage({ initialLevels, onSave, onBack }: BlindLevelsPa
         </div>
 
         {error && (
-          <div className="relative mt-3 rounded-lg border border-[#9e1c2b]/60 bg-[#3a1018]/80 px-3 py-2 text-xs text-[#f7c8ce]">
+          <div className="mt-3 rounded-xl border border-[var(--danger-border)] bg-[var(--danger-soft)] px-3 py-2 text-xs font-medium text-[var(--danger-text)]">
             {error}
           </div>
         )}
 
-        <div className="relative mt-5 flex items-center justify-end gap-3">
+        <div className="mt-5 flex items-center justify-end gap-3">
           {savedMsg && (
-            <span className="text-xs font-semibold text-[#9ae6b4]">Saved to server!</span>
+            <span className="text-xs font-semibold text-[var(--accent-text)]">Saved to server!</span>
           )}
           <button
             type="button"
             disabled={saving}
             onClick={handleSave}
-            className="btn-brass flex items-center gap-2 rounded-xl px-6 py-2.5 text-sm font-extrabold tracking-wide uppercase disabled:opacity-45 cursor-pointer"
+            className="btn-primary flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold disabled:opacity-45 cursor-pointer"
           >
             <Save className="h-4 w-4" />
             {saving ? 'Saving...' : 'Save Blind Levels'}

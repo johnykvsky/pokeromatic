@@ -5,7 +5,7 @@ import {
   INPUT_LIMITS,
   toSafeInt,
   type BlindLevel,
-} from '@pokeromatic/shared';
+} from '@pokerosan/shared';
 
 export { DEFAULT_BLIND_LEVELS };
 

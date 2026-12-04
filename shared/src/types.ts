@@ -111,6 +111,8 @@ export interface HandWinnerSummary {
   winningCards?: Card[]; // Exact 5 cards forming this winner's best hand at showdown
 }
 
+export type MatchWinReason = 'winning_count' | 'elimination';
+
 export interface MatchWinner {
   playerId: string;
   name: string;
@@ -118,6 +120,8 @@ export interface MatchWinner {
   wins: number;
   rebuys: number;
   targetWins: number;
+  reason: MatchWinReason;
+  stack?: number;
   announcedAt: number;
 }
 
@@ -183,7 +187,7 @@ export interface ClientTableState {
   myHandName: string | null;
   canShowCards: boolean;           // True during SHOWDOWN if local player can voluntarily reveal hidden cards
   winners: HandWinnerSummary[];
-  matchWinners: MatchWinner[];     // Populated when winningCountTarget > 0 and someone hits the target
+  matchWinners: MatchWinner[];     // Populated when winningCountTarget is hit or all opponents are eliminated
   logs: ActionLogEntry[];          // Last 100 entries
   chatMessages: ChatMessage[];     // Last 100 player chat messages
   iceServers: IceServerConfig[];

@@ -1,4 +1,4 @@
-import type { IceServerConfig, RtcIcePayload, RtcSdpPayload } from '@pokeromatic/shared';
+import type { IceServerConfig, RtcIcePayload, RtcSdpPayload } from '@pokerosan/shared';
 import { socket } from './socket';
 
 interface PeerEntry {

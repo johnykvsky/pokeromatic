@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getRebuyAmount } from '@pokeromatic/shared';
+import { getRebuyAmount } from '@pokerosan/shared';
 import { DEFAULT_BLIND_LEVELS, sanitizeBlindLevels } from '../rooms/blindLevelsStore.js';
 
 describe('blindLevelsStore', () => {

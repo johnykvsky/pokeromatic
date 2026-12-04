@@ -7,6 +7,6 @@ client/dist
 .env
 *.log
 *.pid
-.pokeromatic.*
+.pokerosan.*
 .cloudflared.*
 blind-levels.json

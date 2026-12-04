@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import type { IceServerConfig } from '@pokeromatic/shared';
+import type { IceServerConfig } from '@pokerosan/shared';
 
 export const PORT = Number(process.env.PORT || 3000);
 export const HOST = process.env.HOST?.trim() || '0.0.0.0';

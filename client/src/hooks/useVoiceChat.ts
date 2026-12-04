@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { ClientTableState, RtcIcePayload, RtcSdpPayload } from '@pokeromatic/shared';
+import type { ClientTableState, RtcIcePayload, RtcSdpPayload } from '@pokerosan/shared';
 import { socket } from '../lib/socket';
 import { voiceManager } from '../lib/voiceManager';
 
